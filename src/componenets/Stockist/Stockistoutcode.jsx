@@ -261,26 +261,6 @@ export default function PharmacyStockist() {
     [companiesList, medicinesList, staffs, filterByQuery]
   );
 
-  const medicineReferencesStockist = (med, stockistId) => {
-    if (!med) return false;
-    const candidates = [];
-    try {
-      if (Array.isArray(med.stockists)) candidates.push(...med.stockists);
-      if (med.stockist) candidates.push(med.stockist);
-      if (med.stockistId) candidates.push(med.stockistId);
-      if (med.seller) candidates.push(med.seller);
-      if (med.sellerId) candidates.push(med.sellerId);
-      if (med.vendor) candidates.push(med.vendor);
-      if (med.vendorId) candidates.push(med.vendorId);
-      if (med.supplier) candidates.push(med.supplier);
-      if (med.supplierId) candidates.push(med.supplierId);
-    } catch {}
-    return candidates.some((c) => {
-      const id = c?._id || c?.id || c;
-      return String(id) === String(stockistId);
-    });
-  };
-
   const loadStockistData = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -289,105 +269,17 @@ export default function PharmacyStockist() {
       const token = getCookie("token");
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      // Try to avoid fetching the entire stockist list when we can identify
-      // the current user's stockist. Parse stored user from localStorage
-      // early so we can attempt a single-stockist fetch via /api/stockist/:id.
-      let storedUser = null;
-      try {
-        storedUser =
-          typeof window !== "undefined"
-            ? JSON.parse(localStorage.getItem("user") || "null")
-            : null;
-      } catch {}
-
-      if (storedUser && storedUser.user) storedUser = storedUser.user;
-
-      // prefer explicit route id, else try stored user ids
-      const candidateIds = [];
-      if (routeId && routeId !== "me") candidateIds.push(routeId);
-      if (storedUser) {
-        [storedUser._id, storedUser.id, storedUser.userId]
-          .filter(Boolean)
-          .forEach((v) => candidateIds.push(String(v)));
-      }
-
-      let list = [];
-      // attempt to fetch a single stockist if we have any candidate id
-      if (candidateIds.length > 0) {
-        for (const idToFetch of candidateIds) {
-          try {
-            const singleRes = await fetch(apiUrl(`/api/stockist/${idToFetch}`), {
-              headers,
-            });
-            const singleJson = await singleRes.json().catch(() => ({}));
-            if (singleJson && singleJson.data) {
-              list = [singleJson.data];
-              break;
-            }
-          } catch (e) {
-            // ignore and try next candidate
-          }
-        }
-      }
-
-      // fallback: if we couldn't fetch a single stockist, fetch the list
-      if (list.length === 0) {
-        const res = await fetch(apiUrl("/api/stockist"), { headers });
-        const json = await res.json().catch(() => ({}));
-        list = json?.data || [];
-      }
-
       let target = null;
 
-  const userIds = new Set();
-      const userEmails = new Set();
-      const userPhones = new Set();
-      if (storedUser) {
-        [storedUser._id, storedUser.id, storedUser?.userId]
-          .filter(Boolean)
-          .forEach((v) => userIds.add(String(v)));
-        (storedUser.email ? [storedUser.email] : [])
-          .filter(Boolean)
-          .forEach((e) => userEmails.add(String(e).toLowerCase()));
-        (storedUser.phone ? [storedUser.phone] : [])
-          .filter(Boolean)
-          .forEach((p) => userPhones.add(String(p)));
-      }
-
-      const matchStockistWithUser = (s) => {
-        if (s._id && userIds.has(String(s._id))) return true;
-        if (s.id && userIds.has(String(s.id))) return true;
-        const emailsToCheck = [s.email, s.ownerEmail, s.user?.email];
-        for (const e of emailsToCheck.filter(Boolean)) {
-          if (userEmails.has(String(e).toLowerCase())) return true;
-        }
-        const phonesToCheck = [s.phone, s.contactPhone, s.mobile];
-        for (const p of phonesToCheck.filter(Boolean)) {
-          if (userPhones.has(String(p))) return true;
-        }
-        return false;
-      };
-
       if (routeId && routeId !== "me") {
-        target = list.find(
-          (s) =>
-            String(s._id) === String(routeId) ||
-            String(s.id) === String(routeId)
-        );
+        const singleRes = await fetch(apiUrl(`/api/stockist/${routeId}`), { headers });
+        const singleJson = await singleRes.json().catch(() => ({}));
+        target = singleJson?.data || null;
       } else {
-        if (storedUser) target = list.find((s) => matchStockistWithUser(s));
-        if (!target && list.length > 0) target = list[0];
-      }
-
-      if (
-        !target &&
-        storedUser &&
-        (storedUser.medicalName ||
-          storedUser.druglicenseNo ||
-          storedUser.ownerName ||
-          storedUser.companyName)
-      ) {
-        target = storedUser;
+        // /me uses the JWT to look up the correct Stockist document directly
+        const meRes = await fetch(apiUrl("/api/stockist/me"), { headers });
+        const meJson = await meRes.json().catch(() => ({}));
+        target = meJson?.data || null;
       }
 
       if (!target) throw new Error("Stockist not found");
@@ -395,8 +287,8 @@ export default function PharmacyStockist() {
       setStockist(target);
 
       const [cRes, mRes, sRes] = await Promise.all([
-        fetch(apiUrl("/api/company"), { headers }),
-        fetch(apiUrl("/api/medicine"), { headers }),
+        fetch(apiUrl(`/api/company?stockist=${target._id}&limit=1000`), { headers }),
+        fetch(apiUrl(`/api/medicine?stockist=${target._id}&limit=1000`), { headers }),
         fetch(apiUrl(`/api/staff?stockist=${target._id}`), { headers }),
       ]);
 
@@ -410,37 +302,11 @@ export default function PharmacyStockist() {
       const allMeds = mJson?.data || [];
       const staffList = sJson?.data || [];
 
-      const filteredCompanies = allCompanies.filter((company) => {
-        try {
-          if (Array.isArray(company.stockists))
-            return company.stockists.some(
-              (s) => String(s?._id || s) === String(target._id)
-            );
-          const keys = [
-            company.stockist,
-            company.stockistId,
-            company.seller,
-            company.sellerId,
-            company.vendor,
-            company.vendorId,
-            company.supplier,
-            company.supplierId,
-          ];
-          return keys.some(
-            (key) =>
-              key && String(key._id || key.id || key) === String(target._id)
-          );
-        } catch {
-          return false;
-        }
-      });
-
-      const filteredMeds = allMeds.filter((med) =>
-        medicineReferencesStockist(med, target._id)
-      );
-
-      setCompaniesList(filteredCompanies);
-      setMedicinesList(filteredMeds);
+      // The API has already applied the stockist relation.  Retaining this
+      // response as-is avoids re-filtering legitimate linked records and
+      // works regardless of their position in the global collection.
+      setCompaniesList(allCompanies);
+      setMedicinesList(allMeds);
       setStaffs(staffList);
     } catch (err) {
       console.error("Error loading stockist data:", err);
