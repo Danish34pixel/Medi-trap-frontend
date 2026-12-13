@@ -25,7 +25,13 @@ const UserAdmin = () => {
       // Build full backend URL
       const build = (path) => apiUrl(path);
       // Primary attempt uses apiUrl (which is relative in dev so Vite proxy should forward it).
-      let res = await fetch(build("/api/user"), { credentials: "include" });
+      let res = await fetch(build("/api/user?limit=200"), {
+        headers: (() => {
+          const t = getCookie("token") || localStorage.getItem("token");
+          return t ? { Authorization: `Bearer ${t}` } : {};
+        })(),
+        credentials: "include",
+      });
       let json = {};
       try {
         json = await res.json();
@@ -48,7 +54,13 @@ const UserAdmin = () => {
         const fallbackBase = isLocalEnv ? envUrl : "https://api.medi-trap.com";
         const fallbackUrl = `${fallbackBase.replace(/\/+$/, "")}/api/user`;
         try {
-          res = await fetch(fallbackUrl, { credentials: "include" });
+          res = await fetch(fallbackUrl, {
+            headers: (() => {
+              const t = getCookie("token") || localStorage.getItem("token");
+              return t ? { Authorization: `Bearer ${t}` } : {};
+            })(),
+            credentials: "include",
+          });
           json = await res.json().catch(() => ({}));
         } catch (e) {
           // fallback failed, continue to error handling below
@@ -270,7 +282,7 @@ const UserAdmin = () => {
         <div className="space-y-3 pb-10">
           {users.map((user) => {
             const imgSrc = user.profileImageUrl || user.licenseImageUrl || null;
-            const isApproved = Boolean(user.approved);
+            const isApproved = Boolean(user.approved || user.isVerified);
             const isPending = !isApproved && !user.declined;
 
             return (
@@ -279,7 +291,7 @@ const UserAdmin = () => {
                   {imgSrc ? (
                     <img
                       src={imgSrc}
-                      alt={user.name || "user"}
+                      alt={user.medicalName || user.name || "user"}
                       className={`w-16 h-16 rounded-xl object-cover shrink-0 ${
                         isApproved ? "opacity-50" : ""
                       }`}
@@ -296,9 +308,14 @@ const UserAdmin = () => {
 
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-800 truncate">
-                      {user.title || user.name || user.companyName}
+                      {user.medicalName ||
+                        user.title ||
+                        user.name ||
+                        user.companyName ||
+                        "Unnamed retailer"}
                     </div>
                     <div className="text-sm text-slate-500 truncate">
+                      {user.ownerName ? `${user.ownerName} · ` : ""}
                       {user.email || user.phone}
                     </div>
                     {isApproved && (

@@ -2,6 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import Nav from "./Nav";
 import Screen from "./Screen";
+import { Siren } from "lucide-react";
 
 export default function Dashboard() {
   // try to get react-router navigate; fallback to window.history
@@ -30,6 +31,16 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-white overflow-y-auto">
+      {/* Entry point for the urgent-request broadcast feature */}
+      <div className="px-4 sm:px-6 pt-4">
+        <button
+          onClick={() => navigation.navigate("/MedicalOwner/urgent-request")}
+          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-orange-500 to-red-500 hover:brightness-105 text-white font-semibold py-3 rounded-xl shadow-sm transition"
+        >
+          <Siren className="w-4 h-4" />
+          Need Medicine Urgently?
+        </button>
+      </div>
       {/* Nav and Screen are expected to be React components (web). 
           They will receive a `navigation` prop similar to React Native. */}
       <Nav navigation={navigation} />

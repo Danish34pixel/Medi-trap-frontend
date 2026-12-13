@@ -35,6 +35,64 @@ const Signup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [scrollTick, setScrollTick] = useState(0);
+
+  const ERROR_ORDER = [
+    "medicalName",
+    "ownerName",
+    "address",
+    "email",
+    "contactNo",
+    "drugLicenseNo",
+    "drugLicenseImage",
+    "password",
+  ];
+
+  // Scroll to (and focus) the first field that has an error.
+  useEffect(() => {
+    if (!scrollTick) return;
+    const key = ERROR_ORDER.find((k) => errors[k]);
+    if (!key) {
+      document
+        .querySelector('[data-field="submit-error"]')
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    const target =
+      document.querySelector(`[data-field="${key}"]`) ||
+      document.querySelector(`[name="${key}"]`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (typeof target.focus === "function") target.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollTick]);
+
+  const validate = () => {
+    const e = {};
+    const t = (v) => String(v || "").trim();
+    if (t(form.medicalName).length < 2)
+      e.medicalName = t(form.medicalName) ? "Store name is too short" : "Store name is required";
+    if (t(form.ownerName).length < 2)
+      e.ownerName = t(form.ownerName) ? "Owner name is too short" : "Owner name is required";
+    if (t(form.address).length < 5)
+      e.address = t(form.address) ? "Enter the complete address" : "Address is required";
+    if (!t(form.email)) e.email = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t(form.email)))
+      e.email = "Enter a valid email address";
+    const phoneLen = t(form.contactNo).length;
+    if (!phoneLen) e.contactNo = "Contact number is required";
+    else if (phoneLen < 7 || phoneLen > 20)
+      e.contactNo = "Enter a valid phone number (7-20 characters)";
+    const lic = t(form.drugLicenseNo).length;
+    if (!lic) e.drugLicenseNo = "Drug license number is required";
+    else if (lic < 4) e.drugLicenseNo = "Enter a valid drug license number";
+    if (!form.drugLicenseImage) e.drugLicenseImage = "Drug license image is required";
+    if (!form.password) e.password = "Password is required";
+    else if (form.password.length < 8)
+      e.password = "Password must be at least 8 characters";
+    return e;
+  };
 
   // Purely visual: build/revoke an object URL so the drug license image can
   // be previewed like Nebula's MedicalSignup picker, without touching the
@@ -51,6 +109,8 @@ const Signup = () => {
 
   const handleChange = (e) => {
     const { name, value, files } = e.target;
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
+    if (message) setMessage("");
     if (name === "drugLicenseImage") {
       setForm((prev) => ({ ...prev, drugLicenseImage: files[0] }));
     } else {
@@ -77,13 +137,20 @@ const Signup = () => {
         ...prev,
         drugLicenseImage: e.dataTransfer.files[0],
       }));
+      setErrors((prev) => ({ ...prev, drugLicenseImage: undefined }));
     }
   };
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    setIsLoading(true);
     setMessage("");
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      setScrollTick((n) => n + 1);
+      return;
+    }
+    setIsLoading(true);
     const formData = new FormData();
     Object.entries(form).forEach(([key, value]) => {
       if (value !== null && value !== undefined) formData.append(key, value);
@@ -93,9 +160,11 @@ const Signup = () => {
         method: "POST",
         body: formData,
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.message || "Registration failed");
+        const err = new Error(data.message || "Registration failed");
+        err.body = data;
+        throw err;
       }
       if (data.success) {
         setMessage("Registration successful! You can now log in.");
@@ -109,7 +178,33 @@ const Signup = () => {
         throw new Error("Invalid response format from server");
       }
     } catch (err) {
-      setMessage(err.message || "Registration failed. Please try again.");
+      const msg = String(err.message || "");
+      const lower = msg.toLowerCase();
+      const next = {};
+      if (lower.includes("email") && lower.includes("already")) {
+        next.email = "This email is already registered";
+      } else if (lower.includes("license") && lower.includes("already")) {
+        next.drugLicenseNo = "This drug license number is already registered";
+      } else if (
+        (lower.includes("phone") || lower.includes("contact")) &&
+        lower.includes("already")
+      ) {
+        next.contactNo = "This contact number is already registered";
+      }
+      // Messages from a 400 validation response, e.g. "Password must be at least 8 characters".
+      const list = Array.isArray(err.body?.errors) ? err.body.errors : [];
+      for (const item of list) {
+        const text = typeof item === "string" ? item : item?.message;
+        if (/password/i.test(text || "")) next.password = text;
+        else if (/email/i.test(text || "")) next.email = text;
+      }
+      if (Object.keys(next).length > 0) {
+        setErrors((prev) => ({ ...prev, ...next }));
+        setScrollTick((n) => n + 1);
+      } else {
+        setMessage(msg || "Registration failed. Please try again.");
+        setScrollTick((n) => n + 1);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -133,7 +228,7 @@ const Signup = () => {
             placeholder="Enter store name"
             value={form.medicalName}
             onChange={handleChange}
-            required
+            error={errors.medicalName}
             containerClassName="mb-4"
           />
           <Input
@@ -143,7 +238,7 @@ const Signup = () => {
             placeholder="Enter owner's name"
             value={form.ownerName}
             onChange={handleChange}
-            required
+            error={errors.ownerName}
             containerClassName="mb-4"
           />
           <Input
@@ -153,7 +248,7 @@ const Signup = () => {
             placeholder="Complete address"
             value={form.address}
             onChange={handleChange}
-            required
+            error={errors.address}
             containerClassName="mb-4"
           />
           <Input
@@ -164,7 +259,7 @@ const Signup = () => {
             placeholder="your@email.com"
             value={form.email}
             onChange={handleChange}
-            required
+            error={errors.email}
             containerClassName="mb-4"
           />
           <Input
@@ -175,7 +270,7 @@ const Signup = () => {
             placeholder="Phone number"
             value={form.contactNo}
             onChange={handleChange}
-            required
+            error={errors.contactNo}
             containerClassName="mb-4"
           />
           <Input
@@ -185,12 +280,12 @@ const Signup = () => {
             placeholder="License number"
             value={form.drugLicenseNo}
             onChange={handleChange}
-            required
+            error={errors.drugLicenseNo}
             containerClassName="mb-4"
           />
 
           {/* Image Picker — mirrors Nebula's preview-with-checkmark-overlay pattern */}
-          <div className="mb-4">
+          <div className="mb-4" data-field="drugLicenseImage">
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
               Drug License Image
             </label>
@@ -212,7 +307,6 @@ const Signup = () => {
                 type="file"
                 accept="image/*"
                 onChange={handleChange}
-                required={!form.drugLicenseImage}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
               />
               {previewUrl ? (
@@ -244,6 +338,9 @@ const Signup = () => {
                 </div>
               )}
             </div>
+            {errors.drugLicenseImage && (
+              <p className="mt-1 text-xs text-red-500">{errors.drugLicenseImage}</p>
+            )}
           </div>
 
           <Input
@@ -254,7 +351,7 @@ const Signup = () => {
             placeholder="Create password"
             value={form.password}
             onChange={handleChange}
-            required
+            error={errors.password}
             containerClassName="mb-5"
           />
 
@@ -277,6 +374,7 @@ const Signup = () => {
 
           {message && (
             <div
+              data-field="submit-error"
               className={`mt-4 flex items-center gap-2 p-4 rounded-xl ${
                 message.includes("successful")
                   ? "bg-green-50 border border-green-200"

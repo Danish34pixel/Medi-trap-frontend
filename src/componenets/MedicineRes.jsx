@@ -5,7 +5,6 @@ import {
   Search,
   Phone,
   MapPin,
-  Pill,
   ChevronLeft,
   Info,
   Store,
@@ -13,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import Card from "./ui/Card";
+import MedicineIcon from "./ui/MedicineIcon";
 
 function MedicineRes() {
   const location = useLocation();
@@ -126,7 +126,7 @@ function MedicineRes() {
         </div>
 
         <div className="flex items-center px-5 py-3 border-t border-slate-100 bg-slate-50/60">
-          <Pill size={14} className="mr-2 text-sky-500" />
+          <MedicineIcon size={14} className="mr-2 text-sky-500" />
           <span className="text-xs font-semibold text-sky-600">
             {stockist.Medicines?.length || 0} medicine(s) available
           </span>
@@ -236,7 +236,7 @@ function MedicineRes() {
               <div>
                 <div className="bg-green-50 p-4 rounded-2xl">
                   <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
-                    <Pill size={20} className="mr-2 text-green-600" />
+                    <MedicineIcon size={20} className="mr-2 text-green-600" />
                     Available Medicines
                   </h3>
                   {selectedStockist.Medicines &&
@@ -248,7 +248,7 @@ function MedicineRes() {
                           className="flex items-center bg-white p-3 rounded-lg shadow-sm"
                         >
                           <span className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center mr-3">
-                            <Pill size={16} className="text-green-600" />
+                            <MedicineIcon size={16} className="text-green-600" />
                           </span>
                           <span className="font-medium">{medicine}</span>
                         </li>
@@ -332,7 +332,7 @@ function MedicineRes() {
             transition={{ duration: 0.4, delay: 0.2 }}
           >
             <div className="flex items-start">
-              <Pill size={24} className="mr-3 mt-1" />
+              <MedicineIcon size={24} className="mr-3 mt-1" />
               <div>
                 <h2 className="font-bold text-lg">
                   Why Choose Local Stockists?

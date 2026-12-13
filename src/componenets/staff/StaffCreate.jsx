@@ -10,6 +10,7 @@ import {
   ArrowRight,
   ArrowLeft,
   Building2,
+  Lock,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { apiUrl } from "../config/api";
@@ -22,6 +23,9 @@ export default function StaffCreate() {
     contact: "",
     email: "",
     address: "",
+    password: "",
+    workForType: "stockist",
+    workForName: "",
   });
   const [user, setUser] = useState(() => {
     try {
@@ -88,7 +92,7 @@ export default function StaffCreate() {
           // If the returned user is admin, load stockists for selection
           if (j.user.role === "admin") {
             try {
-              const sres = await fetch(apiUrl("/api/stockist"));
+              const sres = await fetch(apiUrl("/api/stockist?limit=1000"));
               const sj = await sres.json().catch(() => ({}));
               const list = (sj && sj.data) || [];
               if (sres.ok && Array.isArray(list)) setStockistsList(list);
@@ -151,29 +155,51 @@ export default function StaffCreate() {
 
     if (!isContactValid || !isEmailValid) return;
 
+    // Staff log in with email + password, so both are mandatory (Nebula
+    // enforces the same; Monster's staff-signup requires them).
+    if (!form.email) return alert("Email is required.");
+    if (!form.password || form.password.length < 6)
+      return alert("Password must be at least 6 characters.");
+
+    const stockistName = user && (user.name || user.contactPerson);
+    const asStockist = !isPublicSignup && !isAdminUser;
+    if (isPublicSignup && !form.workForName.trim())
+      return alert("Please enter the wholesaler or retailer name.");
+    if (isAdminUser && !selectedStockist)
+      return alert("Please select the stockist to assign this staff member to.");
+
     setLoading(true);
     try {
-      const token = getCookie("token");
+      const token = getCookie("token") || localStorage.getItem("token");
       const fd = new FormData();
       fd.append("fullName", form.fullName);
       fd.append("contact", form.contact);
       fd.append("email", form.email);
       fd.append("address", form.address);
-      // if admin creating for a specific stockist, include it
-      if (user && user.role === "admin" && selectedStockist) {
+      fd.append("password", form.password);
+      if (isPublicSignup) {
+        fd.append("workForType", form.workForType);
+        fd.append("workForName", form.workForName.trim());
+      } else if (isAdminUser) {
+        // Monster derives workFor* from the picked stockist for admins.
         fd.append("stockist", selectedStockist);
+      } else if (asStockist && user && user._id) {
+        fd.append("workForType", "stockist");
+        fd.append("workForId", String(user._id));
+        if (stockistName) fd.append("workForName", stockistName);
       }
       fd.append("image", image);
       fd.append("aadharCard", aadhar);
 
-      // POST form to backend
-      const res = await fetch(apiUrl("/api/staff"), {
-        method: "POST",
-        body: fd,
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
+      // Managers -> authenticated create; self-registration -> public signup.
+      const res = await fetch(
+        apiUrl(isPublicSignup ? "/api/auth/staff-signup" : "/api/staff"),
+        {
+          method: "POST",
+          body: fd,
+          headers: !isPublicSignup && token ? { Authorization: `Bearer ${token}` } : {},
+        }
+      );
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -181,8 +207,13 @@ export default function StaffCreate() {
           (data && data.message) || JSON.stringify(data) || res.statusText;
         throw new Error(msg);
       }
-      alert("Staff created successfully!");
-      navigate(-1);
+      if (isPublicSignup) {
+        const u = (data && data.user) || {};
+        navigate(`/staff-verification?id=${encodeURIComponent(u._id || "")}&org=${encodeURIComponent(u.workForName || "")}`);
+      } else {
+        alert("Staff created successfully!");
+        navigate(-1);
+      }
     } catch (err) {
       alert(String(err));
     } finally {
@@ -225,6 +256,12 @@ export default function StaffCreate() {
     normalizedLocalRole &&
     (normalizedLocalRole === "stockist" || normalizedLocalRole === "admin");
   const isAuthorized = Boolean(isLocalStockist || isMeStockist);
+  // Same split as Nebula's Createstaff: stockists/admins add staff through the
+  // authenticated /api/staff endpoint; everyone else self-registers through the
+  // public /api/auth/staff-signup endpoint.
+  const isPublicSignup = !isAuthorized;
+  const isAdminUser =
+    (normalizedMeRole || normalizedLocalRole) === "admin";
   if (typeof window !== "undefined")
     window.__staffAuthDebug = {
       localUser,
@@ -257,31 +294,8 @@ export default function StaffCreate() {
           verifyingCard
         ) : !attemptedProfile && !localUser && hasToken ? (
           // If we haven't yet attempted profile resolution and no local user exists,
-          // show the same verifying UI so we don't flash Unauthorized.
+          // show the same verifying UI so we don't flash the wrong form variant.
           verifyingCard
-        ) : !isAuthorized ? (
-          <div className="w-full max-w-2xl bg-white p-8 rounded-4xl shadow-card-lg border border-slate-100 text-center">
-            <h2 className="text-xl font-semibold mb-4 text-slate-800">
-              Unauthorized
-            </h2>
-            <p className="text-slate-500 mb-6">
-              Only stockists or admins can add staff members.
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <button
-                onClick={() => (window.location.href = "/stockist-login")}
-                className="px-4 py-2.5 rounded-xl font-semibold text-white bg-gradient-to-r from-role-staff-from to-role-staff-to hover:brightness-105 transition"
-              >
-                Go to Login
-              </button>
-              <button
-                onClick={() => window.history.back()}
-                className="px-4 py-2.5 border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                Go Back
-              </button>
-            </div>
-          </div>
         ) : (
           <div className="w-full max-w-2xl lg:max-w-4xl">
             <div className="bg-white rounded-4xl shadow-card-lg p-6 sm:p-8 lg:p-12">
@@ -290,15 +304,17 @@ export default function StaffCreate() {
                   <UserPlus className="w-8 h-8 text-white" />
                 </div>
                 <h1 className="text-2xl sm:text-[28px] lg:text-3xl font-extrabold text-slate-800">
-                  Add Team Member
+                  {isPublicSignup ? "Staff Registration" : "Add Team Member"}
                 </h1>
                 <p className="text-sm text-slate-500 mt-2 px-4">
-                  Add a new team member and assign them to a stockist.
+                  {isPublicSignup
+                    ? "Register as staff for a wholesaler or retailer. They will approve your request."
+                    : "Add a new team member and assign them to a stockist."}
                 </p>
               </div>
 
               <form onSubmit={submit} className="space-y-5 lg:space-y-6">
-                {user && user.role === "admin" && (
+                {isAdminUser && (
                   <div className="w-full">
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                       Assign to Stockist
@@ -310,7 +326,7 @@ export default function StaffCreate() {
                         value={selectedStockist}
                         onChange={(e) => setSelectedStockist(e.target.value)}
                       >
-                        <option value="">-- Select stockist (optional) --</option>
+                        <option value="">-- Select stockist --</option>
                         {stockistsList.map((s) => (
                           <option key={s._id} value={s._id}>
                             {s.name || s.title || s.companyName || s.email}
@@ -318,6 +334,47 @@ export default function StaffCreate() {
                         ))}
                       </select>
                     </div>
+                  </div>
+                )}
+
+                {isPublicSignup && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6">
+                    <div className="w-full">
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                        Work For
+                      </label>
+                      <div className="flex gap-2">
+                        {[
+                          ["stockist", "Wholesaler"],
+                          ["medical", "Retailer"],
+                        ].map(([value, text]) => (
+                          <button
+                            type="button"
+                            key={value}
+                            onClick={() =>
+                              setForm((f) => ({ ...f, workForType: value }))
+                            }
+                            className={`flex-1 py-3 rounded-xl border font-semibold transition-colors ${
+                              form.workForType === value
+                                ? "bg-role-staff text-white border-transparent"
+                                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-white"
+                            }`}
+                          >
+                            {text}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <Input
+                      label="Wholesaler / Retailer Name"
+                      icon={Building2}
+                      placeholder="Enter wholesaler or retailer name"
+                      value={form.workForName}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, workForName: e.target.value }))
+                      }
+                      required
+                    />
                   </div>
                 )}
 
@@ -362,6 +419,19 @@ export default function StaffCreate() {
                       setForm((f) => ({ ...f, email: e.target.value }));
                       if (emailError) setEmailError("");
                     }}
+                  />
+
+                  <Input
+                    label="Password"
+                    icon={Lock}
+                    type="password"
+                    placeholder="At least 6 characters"
+                    value={form.password}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, password: e.target.value }))
+                    }
+                    autoComplete="new-password"
+                    required
                   />
 
                   <Input

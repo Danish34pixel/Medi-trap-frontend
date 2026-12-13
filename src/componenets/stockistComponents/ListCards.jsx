@@ -1,6 +1,7 @@
 import React from "react";
-import { Building2, Pill, Phone } from "lucide-react";
+import { Building2, Phone } from "lucide-react";
 import Avatar from "./Avatar";
+import MedicineIcon from "../ui/MedicineIcon";
 
 /**
  * Shared list cards matching Nebula's CompanyCard / MedicineCard / StaffCard
@@ -45,8 +46,8 @@ export function MedicineCard({ medicine }) {
   return (
     <div className="bg-gradient-to-br from-white to-blue-50 rounded-3xl p-6 shadow-card hover:shadow-card-lg transition-all duration-300 border-2 border-blue-100 group">
       <div className="flex items-center gap-4 mb-4">
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 via-cyan-500 to-teal-500 flex items-center justify-center shadow-xl group-hover:rotate-6 transition-transform shrink-0">
-          <Pill className="w-8 h-8 text-white" />
+        <div className="w-16 h-16 rounded-2xl bg-white ring-1 ring-sky-100 flex items-center justify-center shadow-xl group-hover:rotate-6 transition-transform shrink-0">
+          <MedicineIcon className="w-8 h-8 text-white" />
         </div>
         <div className="min-w-0 flex-1">
           <h3 className="font-black text-gray-900 text-lg mb-1 truncate">

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { MapPin, X } from "lucide-react";
 import { apiUrl } from "./config/api";
 import { useLocation } from "react-router-dom";
 import { canViewAds } from "./utils/adEligibility";
 
+const CLOSE_AFTER_SECONDS = 5;
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 const COOLDOWN_KEY_PREFIX = "meditrap_ad_cooldowns_";
 
@@ -34,6 +35,7 @@ export default function AdModal() {
   const location = useLocation();
   const [ad, setAd] = useState(null);
   const [canClose, setCanClose] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [imageFailed, setImageFailed] = useState(false);
   const activeAdRef = useRef(null);
 
@@ -64,6 +66,7 @@ export default function AdModal() {
           setAd(nextAd);
           activeAdRef.current = { ad: nextAd, userKey };
           setCanClose(false);
+          setElapsed(0);
           setImageFailed(false);
         }
       } catch (error) {
@@ -78,8 +81,13 @@ export default function AdModal() {
 
   useEffect(() => {
     if (!ad) return undefined;
-    const timer = window.setTimeout(() => setCanClose(true), 5000);
-    return () => window.clearTimeout(timer);
+    const timer = window.setInterval(() => {
+      setElapsed((value) => {
+        if (value + 1 >= CLOSE_AFTER_SECONDS) setCanClose(true);
+        return value + 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
   }, [ad]);
 
   const closeAd = () => {
@@ -93,17 +101,20 @@ export default function AdModal() {
   };
 
   if (!ad) return null;
+  const secondsLeft = Math.max(0, CLOSE_AFTER_SECONDS - elapsed);
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Advertisement"
     >
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl safe-area-inset-bottom">
-        <div className="h-56 bg-slate-100 flex items-center justify-center">
-          {imageFailed ? (
-            <span className="text-sm text-slate-400">Image unavailable</span>
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl safe-area-inset-bottom">
+        <div className="relative h-60 bg-gradient-to-br from-slate-900 to-cyan-800">
+          {imageFailed || !ad.image ? (
+            <div className="flex h-full items-center justify-center text-sm text-white/60">
+              Image unavailable
+            </div>
           ) : (
             <img
               src={ad.image}
@@ -112,39 +123,50 @@ export default function AdModal() {
               className="h-full w-full object-cover"
             />
           )}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
+          <button
+            type="button"
+            onClick={closeAd}
+            disabled={!canClose}
+            aria-label="Close advertisement"
+            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-slate-800 shadow disabled:cursor-not-allowed"
+          >
+            {canClose ? <X size={18} /> : secondsLeft}
+          </button>
+          <h2 className="absolute inset-x-5 bottom-4 text-2xl font-bold leading-snug text-white drop-shadow">
+            {ad.title}
+          </h2>
         </div>
         <div className="p-6">
-          <p className="text-xs font-bold uppercase tracking-wider text-cyan-600">
-            Advertisement
-          </p>
-          <h2 className="mt-2 text-xl font-bold text-slate-900">{ad.title}</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
+          <p className="max-h-40 overflow-y-auto whitespace-pre-wrap text-[15px] leading-7 text-slate-600">
             {ad.description}
           </p>
           {(ad.stockists || []).length > 0 && (
-            <div className="mt-4">
-              <p className="text-xs font-semibold text-slate-700">
-                Available at:
+            <div className="mt-5">
+              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
+                <MapPin size={14} className="text-cyan-600" />
+                Available at
               </p>
-              <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {ad.stockists.map((stockist) => (
-                  <li key={stockist._id || stockist}>
+                  <span
+                    key={stockist._id || stockist}
+                    className="rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-sm font-medium text-cyan-800"
+                  >
                     {stockist.name || stockist.contactPerson || "Stockist"}
-                  </li>
+                  </span>
                 ))}
-              </ul>
+              </div>
             </div>
           )}
-          {canClose && (
-            <button
-              type="button"
-              onClick={closeAd}
-              aria-label="Close advertisement"
-              className="absolute right-3 bottom-3 rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
-            >
-              <X size={18} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={closeAd}
+            disabled={!canClose}
+            className="mt-6 w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-3 text-sm font-semibold text-white shadow-md transition enabled:hover:shadow-lg disabled:from-slate-300 disabled:to-slate-400"
+          >
+            {canClose ? "Continue" : `You can close in ${secondsLeft}s`}
+          </button>
         </div>
       </div>
     </div>

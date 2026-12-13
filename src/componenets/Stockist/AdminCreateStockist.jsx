@@ -109,6 +109,23 @@ export default function MedTrapStockistForm() {
   const [profilePreview, setProfilePreview] = useState(null);
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = 3;
+  // Per-field red errors (same keys as Nebula: "name", "email", "address.street"...)
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+
+  // Scroll to (and focus) the first field showing an error.
+  useEffect(() => {
+    if (!Object.keys(errors || {}).length) return;
+    const t = setTimeout(() => {
+      const el = document.querySelector(
+        "input.border-red-300, textarea.border-red-300, select.border-red-300"
+      );
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.focus({ preventScroll: true });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [errors]);
 
   // Revoke object URLs on unmount to avoid leaking memory.
   useEffect(() => {
@@ -120,6 +137,13 @@ export default function MedTrapStockistForm() {
   }, []);
 
   const setField = useCallback((path, value) => {
+    setErrors((prev) => {
+      if (!prev[path]) return prev;
+      const next = { ...prev };
+      delete next[path];
+      return next;
+    });
+    setSubmitError("");
     if (path && path.startsWith("address.")) {
       const key = path.split(".")[1];
       setForm((f) => ({ ...f, address: { ...f.address, [key]: value } }));
@@ -146,8 +170,41 @@ export default function MedTrapStockistForm() {
     });
   };
 
+  // Required-field checks per step (mirrors Nebula's stockist-signup + the
+  // fields Monster's /api/stockist/register requires: name, phone 7-20 chars).
+  const validateStep = (step) => {
+    const next = {};
+    if (step === 1) {
+      if (!form.name.trim()) next.name = "Firm name is required";
+      if (!form.email.trim()) next.email = "Email is required";
+      else if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(form.email.trim()))
+        next.email = "Enter a valid email address";
+      const len = form.phone.trim().length;
+      if (!len) next.phone = "Phone number is required";
+      else if (len < 7 || len > 20)
+        next.phone = "Enter a valid phone number (7-20 characters)";
+      if (!form.password || form.password.length < 6)
+        next.password = "Password must be at least 6 characters";
+    } else if (step === 2) {
+      if (!form.address.street.trim())
+        next["address.street"] = "Street address is required";
+      if (!form.address.pincode.trim())
+        next["address.pincode"] = "Pincode is required";
+      if (!form.licenseNumber.trim())
+        next.licenseNumber = "License number is required";
+      if (form.licenseExpiry && new Date(form.licenseExpiry) < new Date(new Date().setHours(0, 0, 0, 0)))
+        next.licenseExpiry = "License expiry cannot be in the past";
+    }
+    setErrors((prev) => ({ ...prev, ...next }));
+    return Object.keys(next).length === 0;
+  };
+
   const submit = async (e) => {
     e && e.preventDefault();
+    setSubmitError("");
+    // Re-check earlier steps so a missing field can never be silently skipped.
+    if (!validateStep(1)) return setCurrentStep(1);
+    if (!validateStep(2)) return setCurrentStep(2);
     setLoading(true);
     try {
       let licenseImageUrl = form.licenseImageUrl || "";
@@ -206,13 +263,30 @@ export default function MedTrapStockistForm() {
       }
     } catch (err) {
       console.error("Create stockist failed:", err);
-      alert(err.message || "Failed to create stockist");
+      const msg = String(err.message || "Failed to create stockist");
+      const lower = msg.toLowerCase();
+      const fieldErrors = {};
+      if (lower.includes("email") && lower.includes("already"))
+        fieldErrors.email = "This email is already registered";
+      if (lower.includes("phone") && lower.includes("already"))
+        fieldErrors.phone = "This phone number is already registered";
+      if (lower.includes("name is required"))
+        fieldErrors.name = "Firm name is required";
+      if (lower.includes("contact number"))
+        fieldErrors.phone = "A valid phone number (7-20 characters) is required";
+      if (Object.keys(fieldErrors).length) {
+        setErrors((prev) => ({ ...prev, ...fieldErrors }));
+        setCurrentStep(1); // name / email / phone live on step 1
+      } else {
+        setSubmitError(msg);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const nextStep = () => {
+    if (!validateStep(currentStep)) return;
     if (currentStep < totalSteps) setCurrentStep(currentStep + 1);
   };
 
@@ -286,6 +360,7 @@ export default function MedTrapStockistForm() {
                 icon={Briefcase}
                 placeholder="Enter your pharmacy name"
                 value={form.name}
+                error={errors.name}
                 onChange={(e) => setField("name", e.target.value)}
                 containerClassName="mb-4"
               />
@@ -305,6 +380,7 @@ export default function MedTrapStockistForm() {
                 icon={Mail}
                 placeholder="your.email@example.com"
                 value={form.email}
+                error={errors.email}
                 onChange={(e) => setField("email", e.target.value)}
                 containerClassName="mb-4"
               />
@@ -313,6 +389,7 @@ export default function MedTrapStockistForm() {
                 icon={Phone}
                 placeholder="+91 XXXXX XXXXX"
                 value={form.phone}
+                error={errors.phone}
                 onChange={(e) => setField("phone", e.target.value)}
                 containerClassName="mb-4"
               />
@@ -322,6 +399,7 @@ export default function MedTrapStockistForm() {
                 icon={Lock}
                 placeholder="••••••••"
                 value={form.password}
+                error={errors.password}
                 onChange={(e) => setField("password", e.target.value)}
                 containerClassName="mb-4"
               />
@@ -337,6 +415,7 @@ export default function MedTrapStockistForm() {
                 icon={MapPin}
                 placeholder="Shop address"
                 value={form.address.street}
+                error={errors["address.street"]}
                 onChange={(e) => setField("address.street", e.target.value)}
                 containerClassName="mb-4"
               />
@@ -360,6 +439,7 @@ export default function MedTrapStockistForm() {
                   icon={Hash}
                   placeholder="XXXXXX"
                   value={form.address.pincode}
+                  error={errors["address.pincode"]}
                   onChange={(e) => setField("address.pincode", e.target.value)}
                   containerClassName="mb-4"
                 />
@@ -371,6 +451,7 @@ export default function MedTrapStockistForm() {
                 icon={FileText}
                 placeholder="Your pharmacy license number"
                 value={form.licenseNumber}
+                error={errors.licenseNumber}
                 onChange={(e) => setField("licenseNumber", e.target.value)}
                 containerClassName="mb-4"
               />
@@ -378,6 +459,7 @@ export default function MedTrapStockistForm() {
                 label="License Expiry Date"
                 type="date"
                 icon={Calendar}
+                error={errors.licenseExpiry}
                 value={form.licenseExpiry}
                 onChange={(e) => setField("licenseExpiry", e.target.value)}
                 containerClassName="mb-4"
@@ -437,6 +519,11 @@ export default function MedTrapStockistForm() {
 
         {/* Fixed Bottom Action Button */}
         <div className="px-4 md:px-6 pb-6 md:pb-8 bg-white">
+          {submitError && (
+            <p role="alert" className="mb-3 text-center text-sm font-semibold text-red-600">
+              {submitError}
+            </p>
+          )}
           {currentStep < totalSteps ? (
             <Btn variant="stockist" onClick={nextStep} className="w-full">
               Continue

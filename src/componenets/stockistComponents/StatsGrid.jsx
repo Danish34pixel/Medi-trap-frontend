@@ -1,5 +1,6 @@
 import React from "react";
-import { Briefcase, Package, Users } from "lucide-react";
+import { Briefcase, Users } from "lucide-react";
+import MedicineIcon from "../ui/MedicineIcon";
 
 // Matches Nebula's stockist-dashboard.jsx StatCard trio exactly:
 // Companies (orange/amber), Medicines (blue/cyan), Staff (purple/fuchsia).
@@ -15,8 +16,8 @@ const STAT_CONFIG = [
   {
     key: "medicines",
     label: "Medicines",
-    icon: Package,
-    gradient: "from-blue-500 via-cyan-500 to-teal-500",
+    icon: MedicineIcon,
+    gradient: "from-white to-white ring-1 ring-sky-100",
     tint: "from-white to-blue-50",
     border: "border-blue-100",
   },

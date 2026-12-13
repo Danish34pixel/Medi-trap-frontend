@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, X } from "lucide-react";
+import { Megaphone, X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { apiUrl } from "./config/api";
 import { canViewAds } from "./utils/adEligibility";
@@ -83,32 +83,38 @@ export default function AnnouncementModal() {
       aria-modal="true"
       aria-label="Announcement"
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close announcement"
-          className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-        >
-          <X size={18} />
-        </button>
-        <Bell className="h-8 w-8 text-cyan-600" />
-        <p className="mt-4 text-xs font-bold uppercase tracking-wider text-cyan-600">
-          Announcement
-        </p>
-        <h2 className="mt-2 pr-8 text-xl font-bold text-slate-900">
-          {announcement.title}
-        </h2>
-        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-          {announcement.message}
-        </p>
-        <button
-          type="button"
-          onClick={close}
-          className="mt-6 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
-        >
-          Got it
-        </button>
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="relative bg-gradient-to-br from-slate-900 via-cyan-800 to-blue-600 px-6 pb-8 pt-6 text-white">
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close announcement"
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+          >
+            <X size={18} />
+          </button>
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 shadow-lg backdrop-blur">
+            <Megaphone size={26} />
+          </div>
+          <p className="mt-4 text-xs font-bold uppercase tracking-widest text-cyan-200">
+            Announcement
+          </p>
+          <h2 className="mt-1 pr-8 text-2xl font-bold leading-snug">
+            {announcement.title}
+          </h2>
+        </div>
+        <div className="-mt-4 rounded-t-3xl bg-white px-6 pb-6 pt-6">
+          <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-[15px] leading-7 text-slate-700">
+            {announcement.message}
+          </p>
+          <button
+            type="button"
+            onClick={close}
+            className="mt-6 w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-3 text-sm font-semibold text-white shadow-md transition hover:shadow-lg"
+          >
+            Got it
+          </button>
+        </div>
       </div>
     </div>
   );

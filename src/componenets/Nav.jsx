@@ -10,6 +10,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import Logo from "./Logo";
 import Avatar from "./stockistComponents/Avatar";
+import MedicineIcon from "./ui/MedicineIcon";
 
 export default function Nav({ navigation: navProp }) {
   const navigate = (() => {
@@ -74,9 +75,9 @@ export default function Nav({ navigation: navProp }) {
     (async () => {
       try {
         const [resStockist, resMedicine, resCompany] = await Promise.all([
-          fetch(apiUrl("/api/stockist")),
-          fetch(apiUrl("/api/medicine")),
-          fetch(apiUrl("/api/company")),
+          fetch(apiUrl("/api/stockist?limit=1000")),
+          fetch(apiUrl("/api/medicine?limit=1000")),
+          fetch(apiUrl("/api/company?limit=1000")),
         ]);
         const [jsonStockist, jsonMedicine, jsonCompany] = await Promise.all([
           resStockist.json(),
@@ -283,8 +284,8 @@ export default function Nav({ navigation: navProp }) {
     try {
       const [resStockist, resMedicine, resCompany] = await Promise.all([
         fetch(apiUrl(`/api/stockist?page=${p}&limit=${limit}`)),
-        fetch(apiUrl("/api/medicine")),
-        fetch(apiUrl("/api/company")),
+        fetch(apiUrl("/api/medicine?limit=1000")),
+        fetch(apiUrl("/api/company?limit=1000")),
       ]);
 
       const [jsonStockist, jsonMedicine, jsonCompany] = await Promise.all([
@@ -528,13 +529,20 @@ export default function Nav({ navigation: navProp }) {
       return;
     } else if (filterType === "stockist") {
       sectionData.forEach((section) => {
-        if (section.title.toLowerCase().includes(q))
+        if (String(section.title || "").toLowerCase().includes(q))
           resultSet.add(section.title);
       });
     } else if (filterType === "medicine") {
       sectionData.forEach((section) =>
-        section.Medicines?.forEach((med) => {
-          if (med.toLowerCase().includes(q)) resultSet.add(med);
+        (section.Medicines || []).forEach((med) => {
+          if (String(med || "").toLowerCase().includes(q)) resultSet.add(med);
+        })
+      );
+    } else if (filterType === "company") {
+      sectionData.forEach((section) =>
+        (section.items || []).forEach((item) => {
+          const name = String(item || "").trim();
+          if (name && name.toLowerCase().includes(q)) resultSet.add(name);
         })
       );
     }
@@ -576,8 +584,9 @@ export default function Nav({ navigation: navProp }) {
           String(s || "")
             .toLowerCase()
             .trim();
+        const target = norm(suggestion);
         stockists = sectionData.filter((section) =>
-          (section.items || []).some((it) => norm(it) === suggestion)
+          (section.items || []).some((it) => norm(it) === target)
         );
       } else if (filterType === "medicine") {
         stockists = sectionData.filter(
@@ -633,7 +642,7 @@ export default function Nav({ navigation: navProp }) {
   };
 
   const filterOptions = [
-    { value: "medicine", label: "Medicine", icon: "💊" },
+    { value: "medicine", label: "Medicine", icon: <MedicineIcon size={26} /> },
     { value: "company", label: "Company", icon: "🏥" },
     { value: "stockist", label: "Supplier", icon: "⚕" },
   ];
@@ -910,10 +919,14 @@ export default function Nav({ navigation: navProp }) {
   return (
     <div
       className="bg-gradient-to-br from-violet-50 via-purple-50 to-fuchsia-50"
-      style={{ opacity: navOpacity, transition: "opacity 300ms ease-out" }}
+      style={{
+        // Keep the search area fully opaque while suggestions are open.
+        opacity: showSuggestions || searchQuery ? 1 : navOpacity,
+        transition: "opacity 300ms ease-out",
+      }}
     >
       <div className="max-w-4xl lg:max-w-7xl mx-auto px-6 lg:px-8">
-        <div className="flex items-center justify-between py-8">
+        <div className="flex items-center justify-between py-4">
           <Logo className="h-14 w-14" />
 
           {/* Desktop Top Navbar Links */}
@@ -941,7 +954,7 @@ export default function Nav({ navigation: navProp }) {
           <div className="flex items-center gap-3 lg:hidden">
             <button
               onClick={() => setIsMenuOpen(true)}
-              className="w-12 h-12 bg-white rounded-2xl shadow-xl flex items-center justify-center border-2 border-violet-200 hover:shadow-2xl hover:scale-110 transition-all duration-200"
+              className="w-11 h-11 bg-white rounded-xl shadow-sm flex items-center justify-center border border-violet-100 hover:bg-violet-50 transition-colors"
               aria-label="open menu"
             >
               <Menu className="w-6 h-6 text-violet-700" />
@@ -986,12 +999,12 @@ export default function Nav({ navigation: navProp }) {
           </div>
         )}
 
-        <div className=" bg-white rounded-3xl p-8 shadow-2xl border-2 border-violet-200">
-          <div className="flex flex-col sm:flex-row gap-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-violet-200/40 border border-violet-100">
+          <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1">
-              <div className="flex items-center gap-4 bg-gradient-to-r from-violet-50 to-purple-50 rounded-2xl px-5 py-4 border-2 border-violet-200">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 flex items-center justify-center shadow-lg">
-                  <span className="text-white text-lg">🔍</span>
+              <div className="flex items-center gap-3 bg-slate-50 rounded-xl px-4 py-3 border border-violet-100 focus-within:border-violet-400 focus-within:bg-white transition-colors">
+                <div className="w-8 h-8 shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 flex items-center justify-center">
+                  <span className="text-white text-sm">🔍</span>
                 </div>
                 <input
                   value={searchQuery}
@@ -1015,15 +1028,15 @@ export default function Nav({ navigation: navProp }) {
             <div>
               <button
                 onClick={() => setShowFilterModal(true)}
-                className="flex items-center gap-3 bg-gradient-to-r from-violet-50 to-purple-50 px-6 py-4 rounded-2xl border-2 border-violet-200 hover:from-violet-100 hover:to-purple-100 transition-all hover:scale-105"
+                className="flex w-full sm:w-auto items-center gap-2.5 bg-slate-50 px-4 py-3 rounded-xl border border-violet-100 hover:bg-violet-50 transition-colors"
               >
-                <span className="text-2xl">
+                <span className="text-xl">
                   {filterOptions.find((opt) => opt.value === filterType)?.icon}
                 </span>
                 <span className="font-bold text-gray-900">
                   {filterOptions.find((opt) => opt.value === filterType)?.label}
                 </span>
-                <span className="text-sm text-gray-600">▼</span>
+                <span className="ml-auto text-xs text-gray-500">▼</span>
               </button>
             </div>
           </div>
@@ -1120,7 +1133,11 @@ export default function Nav({ navigation: navProp }) {
                       <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center shadow-lg">
                         <span className="text-white text-xl">
                           {filterType === "medicine"
-                            ? "💊"
+                            ? (
+                              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white">
+                                <MedicineIcon size={24} />
+                              </span>
+                            )
                             : filterType === "company"
                             ? "🏥"
                             : "⚕"}
@@ -1198,9 +1215,9 @@ export default function Nav({ navigation: navProp }) {
               </div>
             )}
 
-            <div className="mb-8">
-              <div className="text-center mb-6">
-                <h2 className="text-3xl font-black bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 bg-clip-text text-transparent">
+            <div className="mb-6">
+              <div className="text-center mb-4">
+                <h2 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 bg-clip-text text-transparent">
                   {searchQuery
                     ? `Search Results for "${searchQuery}"`
                     : filterType === "stockist"

@@ -8,6 +8,7 @@ import {
 } from "./utils/normalizeMatching";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Phone, MapPin, Eye, ChevronLeft, ChevronRight, X, Info } from "lucide-react";
+import MedicineIcon from "./ui/MedicineIcon";
 
 const Screen = ({ navigation: navProp }) => {
   const navigate = (() => {
@@ -53,8 +54,8 @@ const Screen = ({ navigation: navProp }) => {
         setPageLoading(true);
         const [resStockist, resMedicine, resCompany] = await Promise.all([
           fetch(apiUrl(`/api/stockist?page=${page}&limit=${limit}`)),
-          fetch(apiUrl("/api/medicine")),
-          fetch(apiUrl("/api/company")),
+          fetch(apiUrl("/api/medicine?limit=1000")),
+          fetch(apiUrl("/api/company?limit=1000")),
         ]);
 
         const [jsonStockist, jsonMedicine, jsonCompany] = await Promise.all([
@@ -491,7 +492,9 @@ const Screen = ({ navigation: navProp }) => {
               </div>
             </div>
           </div>
-          <div className="text-6xl lg:text-7xl opacity-90 filter drop-shadow-lg">💊</div>
+          <div className="w-20 h-20 lg:w-24 lg:h-24 rounded-full bg-white/95 flex items-center justify-center shadow-lg">
+            <MedicineIcon className="w-14 h-14 lg:w-16 lg:h-16" />
+          </div>
         </div>
       </div>
 
@@ -847,7 +850,7 @@ const Screen = ({ navigation: navProp }) => {
                       className="flex items-center gap-4 p-3 bg-slate-50 rounded-xl border border-slate-100"
                     >
                       <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
-                        <span className="text-lg text-orange-600">💊</span>
+                        <MedicineIcon size={26} />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-semibold text-slate-700 truncate">
@@ -872,36 +875,36 @@ const Screen = ({ navigation: navProp }) => {
   };
 
   const renderBottomNavigation = () => (
-    <div className="fixed bottom-8 left-6 right-6 z-50 lg:hidden">
-      <div className="bg-white/90 backdrop-blur-lg rounded-3xl shadow-2xl border border-white/50">
-        <div className="flex justify-around py-6">
+    <div className="fixed bottom-4 left-4 right-4 z-50 lg:hidden">
+      <div className="bg-white/95 backdrop-blur-lg rounded-2xl shadow-lg shadow-slate-300/50 border border-slate-100">
+        <div className="flex justify-around py-2.5">
           <button
             onClick={() => navigation.navigate("/")}
             className="flex flex-col items-center text-cyan-600"
           >
-            <div className="w-14 h-14 rounded-3xl bg-gradient-to-br from-cyan-100 to-blue-100 flex items-center justify-center mb-2 shadow-lg">
-              <span className="text-2xl">🏠</span>
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-100 to-blue-100 flex items-center justify-center mb-1">
+              <span className="text-xl">🏠</span>
             </div>
-            <div className="text-sm font-bold">Home</div>
+            <div className="text-xs font-bold">Home</div>
           </button>
           <button
             onClick={() => navigation.navigate("/demand")}
             className="flex flex-col items-center text-slate-400 hover:text-cyan-600 transition-colors"
           >
-            <div className="w-14 h-14 rounded-3xl bg-slate-100 hover:bg-gradient-to-br hover:from-cyan-100 hover:to-blue-100 flex items-center justify-center mb-2 shadow-md transition-all">
-              <span className="text-2xl">📋</span>
+            <div className="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-gradient-to-br hover:from-cyan-100 hover:to-blue-100 flex items-center justify-center mb-1 transition-all">
+              <span className="text-xl">📋</span>
             </div>
-            <div className="text-sm font-medium">Demand</div>
+            <div className="text-xs font-medium">Demand</div>
           </button>
 
           <button
             className="flex flex-col items-center text-slate-400"
             onClick={() => navigation.navigate("/profile")}
           >
-            <div className="w-14 h-14 rounded-3xl bg-slate-100 flex items-center justify-center mb-2 shadow-md">
-              <span className="text-2xl">👤</span>
+            <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center mb-1">
+              <span className="text-xl">👤</span>
             </div>
-            <div className="text-sm font-medium">Profile</div>
+            <div className="text-xs font-medium">Profile</div>
           </button>
         </div>
       </div>
@@ -914,6 +917,7 @@ const Screen = ({ navigation: navProp }) => {
         <>
           {selectedSection === null ? renderMainView() : renderDetailView()}
           {selectedSection === null && renderBottomNavigation()}
+          {selectedSection === null && <div className="h-24 lg:hidden" />}
         </>
       ) : (
         <div

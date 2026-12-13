@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { setCookie } from "../utils/cookies";
 import { apiUrl, postForm, postJson } from "../config/api";
 import {
   Camera,
@@ -42,6 +43,8 @@ export default function PurchaserSignup() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
+  // Bumped on every failed submit; the effect below scrolls to the first problem.
+  const [scrollTick, setScrollTick] = useState(0);
   const [stockists, setStockists] = useState([]);
   const [selectedStockists, setSelectedStockists] = useState([]);
   const [loadingStockists, setLoadingStockists] = useState(false);
@@ -152,6 +155,7 @@ export default function PurchaserSignup() {
 
   const handleSubmit = async () => {
     if (!validateForm()) {
+      setScrollTick((t) => t + 1);
       return;
     }
 
@@ -160,6 +164,7 @@ export default function PurchaserSignup() {
         ...prev,
         stockists: "Please select at least 3 stockists to notify",
       }));
+      setScrollTick((t) => t + 1);
       return;
     }
 
@@ -191,35 +196,49 @@ export default function PurchaserSignup() {
       submitData.append("password", formData.password || "");
       submitData.append("contactNo", formData.contactNo.trim());
       submitData.append("aadharImage", aFile);
-      // Auth route expects 'personalPhoto' for purchaser signup
-      submitData.append("photo", pFile);
+      // Monster's public signup route expects 'personalPhoto'.
+      submitData.append("personalPhoto", pFile);
 
-      // attach token if available so backend authenticate middleware accepts the multipart request
-      const token = localStorage.getItem("token");
+      const saveSession = (accessToken, refreshToken) => {
+        try {
+          if (accessToken) {
+            localStorage.setItem("token", accessToken);
+            setCookie("token", accessToken, 7);
+          }
+          if (refreshToken) localStorage.setItem("refreshToken", refreshToken);
+        } catch (e) {}
+      };
 
-      // Use auth purchaser-signup so we also get back a token + user
-      const createUrl = apiUrl("/api/auth/purchaser-signup");
-      const tokenPreview = token ? `${String(token).slice(0, 8)}...` : null;
-      console.debug("Purchaser create request ->", {
-        url: createUrl,
-        token: !!token,
-        tokenPreview,
-        pageProtocol:
-          typeof window !== "undefined" ? window.location.protocol : null,
-        online: typeof navigator !== "undefined" ? navigator.onLine : null,
-      });
-      const created = await postForm("/api/purchaser", submitData, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: "omit",
-      });
-
-      // If signup returned a token, persist it so subsequent requests are authenticated
+      // POST /api/purchaser needs a token, which a new purchaser does not have
+      // yet; /api/auth/purchaser-signup is the public route (same as Nebula).
+      let created;
       try {
-        const authToken = created && (created.accessToken || created.token);
-        if (authToken) {
-          localStorage.setItem("token", authToken);
+        created = await postForm("/api/auth/purchaser-signup", submitData, {
+          credentials: "omit",
+        });
+        saveSession(created?.accessToken || created?.token, created?.refreshToken);
+      } catch (signupErr) {
+        // Email already exists: if the entered password matches, resume the flow.
+        if (signupErr?.status !== 409) throw signupErr;
+        let loginData = null;
+        try {
+          const loginRes = await postJson("/api/purchaser/login", {
+            email: formData.email.trim(),
+            password: formData.password || "",
+          });
+          loginData = loginRes?.data || null;
+        } catch (e) {}
+        if (!loginData?.accessToken) {
+          const dup = new Error(
+            "Email already registered. Please login from purchaser login."
+          );
+          dup.field = "email";
+          throw dup;
         }
-      } catch (e) {}
+        saveSession(loginData.accessToken, loginData.refreshToken);
+        created = { purchaser: loginData.purchaser };
+      }
+
       // Persist pending purchaser id so verification page can poll purchaser approval
       try {
         // auth route returns purchaser object when created
@@ -229,12 +248,7 @@ export default function PurchaserSignup() {
       } catch (e) {}
 
       // Then send purchasing-card request to notify selected stockists
-      const reqUrl = apiUrl("/api/purchasing-card/request");
-      console.debug("Purchasing-card request ->", {
-        url: reqUrl,
-        token: !!token,
-        tokenPreview,
-      });
+      const token = localStorage.getItem("token"); // set by saveSession above
       const reqJson = await postJson(
         "/api/purchasing-card/request",
         {
@@ -292,6 +306,9 @@ export default function PurchaserSignup() {
       const serverMsg =
         (error && error.body && error.body.message) || error.message || null;
       if (serverMsg) {
+        if (error.field === "email" || /email.*already|already.*regist/i.test(serverMsg)) {
+          setErrors((prev) => ({ ...prev, email: "This email is already registered" }));
+        }
         setErrorMessage(serverMsg);
         setSubmitStatus("error");
       } else {
@@ -300,6 +317,7 @@ export default function PurchaserSignup() {
       }
     } finally {
       setIsSubmitting(false);
+      setScrollTick((t) => t + 1); // bring the problem into view
     }
   };
 
@@ -311,7 +329,7 @@ export default function PurchaserSignup() {
     const fetchStockists = async () => {
       setLoadingStockists(true);
       try {
-        const res = await fetch(apiUrl("/api/stockist"));
+        const res = await fetch(apiUrl("/api/stockist?limit=1000"));
         const json = await res.json();
         setStockists(json.data || []);
       } catch (e) {
@@ -322,6 +340,25 @@ export default function PurchaserSignup() {
     };
     fetchStockists();
   }, []);
+
+  useEffect(() => {
+    if (!scrollTick) return;
+    const order = [
+      "fullName", "address", "contactNo", "email", "password",
+      "confirmPassword", "aadharImage", "photo", "stockists",
+    ];
+    const firstKey = order.find((k) => errors[k]);
+    const target = firstKey
+      ? document.querySelector(`[data-field="${firstKey}"]`) ||
+        document.querySelector(`[name="${firstKey}"]`)
+      : document.querySelector('[data-field="submit-error"]');
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (firstKey && typeof target.focus === "function") {
+      target.focus({ preventScroll: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollTick]);
 
   const toggleStockist = (id) => {
     setSelectedStockists((prev) =>
@@ -372,7 +409,7 @@ export default function PurchaserSignup() {
         )}
 
         {submitStatus === "error" && (
-          <Card padding="p-4" className="mb-4 border-l-4 border-red-500">
+          <Card padding="p-4" className="mb-4 border-l-4 border-red-500" data-field="submit-error">
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
               <div className="flex-1">
@@ -500,6 +537,7 @@ export default function PurchaserSignup() {
                 Aadhar Card
               </label>
               <div
+                data-field="aadharImage"
                 className={`relative bg-gradient-to-br from-cyan-400 to-cyan-500 rounded-3xl overflow-hidden ${
                   errors.aadharImage ? "ring-2 ring-red-300" : ""
                 }`}
@@ -556,6 +594,7 @@ export default function PurchaserSignup() {
                 Your Photo
               </label>
               <div
+                data-field="photo"
                 className={`relative bg-gradient-to-br from-orange-400 to-red-500 rounded-3xl overflow-hidden ${
                   errors.photo ? "ring-2 ring-red-300" : ""
                 }`}
@@ -650,6 +689,7 @@ export default function PurchaserSignup() {
                 }}
                 onFocus={() => setStockistDropdownOpen(true)}
                 placeholder="Search by name, email or phone"
+                data-field="stockists"
                 className={`w-full pl-10 pr-4 py-3 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white transition-colors text-sm ${
                   errors.stockists
                     ? "border-red-300 focus:ring-red-500"

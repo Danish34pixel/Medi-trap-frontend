@@ -229,7 +229,19 @@ const tryRefreshAccessToken = async () => {
     if (!res.ok) return null;
     const data = await res.json().catch(() => null);
     const newToken = data && (data.accessToken || data.token);
-    if (newToken) localStorage.setItem("token", newToken);
+    if (newToken) {
+      localStorage.setItem("token", newToken);
+      // Backend issues a fresh refresh token alongside each access token.
+      if (data.refreshToken)
+        localStorage.setItem("refreshToken", data.refreshToken);
+      // Keep the cookie copy in sync: many screens read getCookie("token")
+      // directly, and a stale cookie would keep sending the expired token.
+      try {
+        document.cookie = `token=${encodeURIComponent(newToken)}; expires=${new Date(
+          Date.now() + 7 * 864e5,
+        ).toUTCString()}; path=/`;
+      } catch (e) {}
+    }
     return newToken || null;
   } catch (e) {
     return null;
@@ -241,6 +253,8 @@ const clearAuthStorage = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("refreshToken");
     localStorage.removeItem("user");
+    // Cookie copy too, otherwise route guards still see a "session".
+    document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
   } catch (e) {}
 };
 

@@ -39,9 +39,17 @@ const AdminPage = () => {
         return isLocal ? p : apiUrl(p);
       };
 
-      const url = build("/stockist");
+      const url = build("/stockist?limit=1000");
       console.debug("AdminPage: fetchStockists ->", url);
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetch(url, {
+        headers: (() => {
+          // Admin-only data (pending/declined records) is only returned when
+          // the Bearer token identifies an admin; cookies are not read by Monster.
+          const t = getCookie("token") || localStorage.getItem("token");
+          return t ? { Authorization: `Bearer ${t}` } : {};
+        })(),
+        credentials: "include",
+      });
       const json = await res.json();
       console.debug("AdminPage: fetchStockists response ->", {
         url,

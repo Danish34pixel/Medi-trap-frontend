@@ -30,7 +30,7 @@ export default function AdminCreateCompany() {
       setStockistsLoading(true);
       setStockistsError(null);
       try {
-        const res = await axios.get(apiUrl("/api/stockist"));
+        const res = await axios.get(apiUrl("/api/stockist?limit=1000"));
         if (mounted) setStockistsList(res.data.data || []);
       } catch (err) {
         if (mounted)

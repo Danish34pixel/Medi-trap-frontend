@@ -32,6 +32,9 @@ export default function AnnouncementButton() {
     };
   }, [location.pathname]);
 
+  // The announcements page has its own header; avoid overlapping it.
+  if (location.pathname.startsWith("/announcement")) return null;
+
   try {
     const user = JSON.parse(localStorage.getItem("user") || "null");
     if (!canViewAds(user?.role)) return null;
@@ -44,12 +47,12 @@ export default function AnnouncementButton() {
       type="button"
       onClick={() => navigate("/announcement")}
       aria-label="Announcements"
-      className="fixed right-5 top-5 z-40 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-card hover:bg-slate-50"
+      className="fixed right-5 top-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/30 transition hover:scale-105 hover:shadow-xl"
     >
       <span className="relative">
-        <Bell size={18} />
+        <Bell size={18} className={count > 0 ? "animate-pulse" : ""} />
         {count > 0 && (
-          <span className="absolute -right-3 -top-3 min-w-5 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[10px] font-bold leading-4 text-white">
+          <span className="absolute -right-3 -top-3 min-w-5 rounded-full bg-rose-500 px-1.5 py-0.5 text-center text-[10px] font-bold leading-4 text-white ring-2 ring-white">
             {count > 99 ? "99+" : count}
           </span>
         )}

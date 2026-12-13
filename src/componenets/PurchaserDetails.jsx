@@ -2,9 +2,11 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { fetchJson, apiUrl, API_BASE } from "./config/api";
 import { logout } from "./utils/authFlow";
+import MedicineIcon from "./ui/MedicineIcon";
 import {
   User,
   LogOut,
+  Siren,
   CreditCard,
   Activity,
   Shield,
@@ -12,7 +14,6 @@ import {
   PhoneCall,
   Check,
   FileText,
-  Package,
   CheckCircle,
   Users,
   Layers,
@@ -315,14 +316,24 @@ const PurchaserDetails = () => {
               </p>
             </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="p-2 lg:px-4 lg:py-2 rounded-full lg:rounded-xl hover:bg-white/15 transition flex items-center gap-2 flex-shrink-0 cursor-pointer"
-            aria-label="Log out"
-          >
-            <LogOut className="w-[18px] h-[18px] text-blue-100" />
-            <span className="hidden lg:inline text-xs font-semibold text-white">Log Out</span>
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <button
+              onClick={() => navigate("/purchaser/urgent-requests")}
+              className="p-2 lg:px-4 lg:py-2 rounded-full lg:rounded-xl hover:bg-white/15 transition flex items-center gap-2 cursor-pointer"
+              aria-label="Urgent requests"
+            >
+              <Siren className="w-[18px] h-[18px] text-blue-100" />
+              <span className="hidden lg:inline text-xs font-semibold text-white">Urgent Requests</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="p-2 lg:px-4 lg:py-2 rounded-full lg:rounded-xl hover:bg-white/15 transition flex items-center gap-2 cursor-pointer"
+              aria-label="Log out"
+            >
+              <LogOut className="w-[18px] h-[18px] text-blue-100" />
+              <span className="hidden lg:inline text-xs font-semibold text-white">Log Out</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -551,8 +562,8 @@ const PurchaserDetails = () => {
             {/* Summary Cards */}
             <div className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:gap-6 mb-6 lg:mb-8">
               <div className="rounded-2xl p-3.5 sm:p-4 lg:p-6 flex flex-col lg:flex-row items-center lg:justify-start gap-1.5 lg:gap-4 text-center lg:text-left shadow-card bg-gradient-to-br from-blue-700 to-blue-600">
-                <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
-                  <Package className="w-5 h-5 lg:w-6 lg:h-6 text-blue-200" />
+                <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0">
+                  <MedicineIcon className="w-7 h-7 lg:w-9 lg:h-9" />
                 </div>
                 <div>
                   <span className="text-lg sm:text-xl lg:text-3xl font-bold text-white block">

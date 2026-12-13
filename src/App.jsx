@@ -18,6 +18,7 @@ import StaffList from "./componenets/staff/StaffList";
 import StaffCreate from "./componenets/staff/StaffCreate";
 import StaffDetails from "./componenets/staff/StaffDetails";
 import StaffLogin from "./componenets/staff/StaffLogin";
+import StaffVerification from "./componenets/staff/StaffVerification";
 import Demand from "./componenets/Demand";
 import StockistLogin from "./componenets/Stockist/StockistLogin";
 import Stockistoutcode from "./componenets/Stockist/Stockistoutcode";
@@ -39,14 +40,25 @@ import AdModal from "./componenets/AdModal";
 import AnnouncementModal from "./componenets/AnnouncementModal";
 import AnnouncementsManagement from "./componenets/AnnouncementsManagement";
 import AnnouncementButton from "./componenets/AnnouncementButton";
+import DemandNotificationButton from "./componenets/DemandNotificationButton";
 import AnnouncementCenter from "./componenets/AnnouncementCenter";
+import AdminPurchasers from "./componenets/Routes/AdminPurchasers";
+import InstantDemand from "./componenets/InstantDemand";
+import UrgentRequestOwner from "./componenets/urgentRequest/UrgentRequestOwner";
+import UrgentRequestPurchaser from "./componenets/urgentRequest/UrgentRequestPurchaser";
+import UrgentRequestChat from "./componenets/urgentRequest/UrgentRequestChat";
+import { RequireAuth, RequireRole } from "./componenets/Routes/RouteGuards";
+
+// Admin-only screens: every API they call is isAdmin-gated in Monster.
+const admin = (el) => <RequireRole roles={["admin"]}>{el}</RequireRole>;
+const authed = (el) => <RequireAuth>{el}</RequireAuth>;
 
 const App = () => {
   return (
     <div className="">
       <Routes>
         <Route path="/" element={<RoleSelector />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={authed(<Dashboard />)} />
         <Route
           path="/login"
           element={
@@ -68,14 +80,14 @@ const App = () => {
         <Route path="/CompanyResult" element={<CompanyResult />} />
         <Route path="/company/:id/products" element={<CompanyProducts />} />
         <Route path="/MedicineRes" element={<MedicineRes />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/adminpanel" element={<AdminPanel />} />
-        <Route path="/admin/ads" element={<AdsManagement />} />
+        <Route path="/profile" element={authed(<Profile />)} />
+        <Route path="/adminpanel" element={admin(<AdminPanel />)} />
+        <Route path="/admin/ads" element={admin(<AdsManagement />)} />
         <Route
           path="/admin/announcements"
-          element={<AnnouncementsManagement />}
+          element={admin(<AnnouncementsManagement />)}
         />
-        <Route path="/announcement" element={<AnnouncementCenter />} />
+        <Route path="/announcement" element={authed(<AnnouncementCenter />)} />
         <Route path="/adminCreateStockist" element={<AdminCreateStockist />} />
         <Route path="/stockist-login" element={<StockistLogin />} />
         <Route path="/stockist-outcode" element={<Stockistoutcode />} />
@@ -85,6 +97,7 @@ const App = () => {
         <Route path="/adminCreateMedicine" element={<AdminCreateMedicine />} />
         <Route path="/adminCreateStaff" element={<StaffCreate />} />
         <Route path="/staff-login" element={<StaffLogin />} />
+        <Route path="/staff-verification" element={<StaffVerification />} />
         <Route path="/staffs" element={<StaffList />} />
         <Route path="/staff/:id" element={<StaffDetails />} />
         {/* Redirect legacy or accidental /staff/create to the admin create form */}
@@ -95,9 +108,27 @@ const App = () => {
         <Route path="/purchaser-signup" element={<PurchaserSignup />} />
         <Route path="/purchaser/:id" element={<PurchaserDetails />} />
         <Route path="/demand" element={<Demand />} />
-        <Route path="/admin/stockists" element={<AdminPage />} />
+        <Route path="/admin/stockists" element={admin(<AdminPage />)} />
+        <Route path="/admin/purchasers" element={admin(<AdminPurchasers />)} />
+        <Route path="/instant-demand" element={authed(<InstantDemand />)} />
+        <Route
+          path="/MedicalOwner/urgent-request"
+          element={authed(<UrgentRequestOwner />)}
+        />
+        <Route
+          path="/purchaser/urgent-requests"
+          element={
+            <RequireRole roles={["purchaser"]}>
+              <UrgentRequestPurchaser />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/urgent-request-chat/:id"
+          element={authed(<UrgentRequestChat />)}
+        />
         <Route path="/medical-middle" element={<MedicalMiddle />} />
-        <Route path="/user-admin" element={<UserAdmin />} />
+        <Route path="/user-admin" element={admin(<UserAdmin />)} />
         <Route path="/purchaserLogin" element={<PurchaserLogin />} />
         <Route path="/purchasermiddle" element={<PurchserVerfifcation />} />
         <Route path="/payment-pending" element={<PaymentPending />} />
@@ -108,6 +139,7 @@ const App = () => {
       <AdModal />
       <AnnouncementModal />
       <AnnouncementButton />
+      <DemandNotificationButton />
     </div>
   );
 };

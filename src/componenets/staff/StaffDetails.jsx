@@ -57,7 +57,7 @@ export default function StaffIDCard() {
               }
             }
             // If singleRes returned 404 or didn't provide data, fall back to list
-            const listRes = await fetch(apiUrl(`/api/stockist`), {
+            const listRes = await fetch(apiUrl(`/api/stockist?limit=1000`), {
               headers: token ? { Authorization: `Bearer ${token}` } : {},
             });
             const lj = await listRes.json().catch(() => ({}));

@@ -25,25 +25,20 @@ const Verification = () => {
     let cancelled = false;
     const check = async () => {
       try {
-        // In development, prefer a relative /api path so the Vite proxy or local backend is used.
-        // In production, use apiUrl to target the deployed backend.
-        const useLocal =
-          window.location.hostname === "localhost" ||
-          window.location.hostname === "127.0.0.1";
-        const build = (path) => (useLocal ? path : apiUrl(path));
-        const res = await fetch(build(`/api/stockist/${id}`), {
-          credentials: "include",
-        });
+        // Public status endpoint: a pending stockist has no token yet, so
+        // the authenticated GET /api/stockist/:id would always 401.
+        const res = await fetch(apiUrl(`/api/auth/status/${id}`));
         const json = await res.json().catch(() => ({}));
         if (res.ok && json && json.data) {
-          if (json.data.approved) {
+          const st = String(json.data.status || "").toLowerCase();
+          if (json.data.approved === true || st === "approved") {
             // approved: cleanup and redirect to login
             try {
               localStorage.removeItem("pendingStockistId");
             } catch (e) {}
-            navigate("/stockist-login");
+            navigate("/stockist-login", { replace: true });
             return;
-          } else if (json.data.declined) {
+          } else if (json.data.declined || st === "declined") {
             // declined: update message and stop polling
             setMessage("Document verification failed");
             setChecking(false);

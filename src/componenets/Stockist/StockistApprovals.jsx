@@ -45,14 +45,21 @@ const RequestModal = React.memo(({ request, onClose, onApprove }) => {
           <p className="text-sm">
             Requested on: {new Date(request.createdAt).toLocaleString()}
           </p>
-          <p className="text-sm mt-2">
-            Approvals: {(request.approvals || []).length}
-          </p>
+          {request.kind === "staff" ? (
+            <p className="text-sm mt-2">
+              Staff approval request
+              {request.workForName ? ` — works for ${request.workForName}` : ""}
+            </p>
+          ) : (
+            <p className="text-sm mt-2">
+              Approvals: {(request.approvals || []).length}
+            </p>
+          )}
         </div>
         <div className="mt-4 flex justify-end">
           <button
             onClick={() => {
-              onApprove(request._id);
+              onApprove(request._id, request.kind);
               onClose();
             }}
             className="px-4 py-2 bg-teal-500 text-white rounded"
@@ -73,18 +80,22 @@ export default function StockistApprovals() {
   const [selectedRequest, setSelectedRequest] = useState(null);
 
   // ✅ Approve function
-  const approve = useCallback(async (id) => {
+  const approve = useCallback(async (id, kind) => {
     try {
       setProcessing((p) => ({ ...p, [id]: true }));
-      const token = getCookie("token");
+      const token = getCookie("token") || localStorage.getItem("token");
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const res = await axios.post(
-        apiUrl(`/api/purchasing-card/approve/${id}`),
-        {},
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        }
-      );
+      // Staff join requests and purchasing-card requests share this queue
+      // (as in Nebula) but are approved through different Monster endpoints.
+      const res =
+        kind === "staff"
+          ? await axios.patch(apiUrl(`/api/staff/${id}/approve`), {}, { headers })
+          : await axios.post(
+              apiUrl(`/api/purchasing-card/approve/${id}`),
+              {},
+              { headers }
+            );
 
       if (res.data?.success) {
         setRequests((rs) => rs.filter((r) => String(r._id) !== String(id)));
@@ -104,10 +115,18 @@ export default function StockistApprovals() {
       setLoading(true);
       setError(null);
       try {
-        const token = getCookie("token");
-        const res = await axios.get(apiUrl("/api/purchasing-card/requests"), {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const token = getCookie("token") || localStorage.getItem("token");
+        const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+        // Staff failures must not hide purchasing-card requests (and vice
+        // versa) — same tolerance as Nebula's StockistApprovals.
+        const [res, staffRes] = await Promise.all([
+          axios.get(apiUrl("/api/purchasing-card/requests"), {
+            headers: authHeaders,
+          }),
+          axios
+            .get(apiUrl("/api/staff/approvals/pending"), { headers: authHeaders })
+            .catch(() => ({ data: { data: [] } })),
+        ]);
 
         // ✅ Get current stockist ID
         let currentStockistId = null;
@@ -141,7 +160,21 @@ export default function StockistApprovals() {
           });
         }
 
-        if (mounted) setRequests(incoming);
+        const staffRequests = (staffRes.data?.data || []).map((st) => ({
+          _id: st._id,
+          createdAt: st.createdAt,
+          kind: "staff",
+          workForName: st.workForName,
+          requesterDisplay: {
+            name: st.fullName || "Unknown Staff",
+            photo: st.image || null,
+          },
+        }));
+        const merged = [...staffRequests, ...incoming].sort(
+          (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+        );
+
+        if (mounted) setRequests(merged);
       } catch (err) {
         if (mounted)
           setError(
@@ -264,14 +297,17 @@ export default function StockistApprovals() {
               <div className="text-sm text-gray-500">
                 Requested on: {new Date(r.createdAt).toLocaleString()}
               </div>
-              <div className="text-sm text-gray-600">Request ID: {r._id}</div>
+              <div className="text-sm text-gray-600">
+                {r.kind === "staff" ? "Staff Approval" : "Purchase Card Approval"}
+              </div>
+              <div className="text-xs text-gray-400">Request ID: {r._id}</div>
             </div>
           </div>
           <div>
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                approve(r._id);
+                approve(r._id, r.kind);
               }}
               disabled={processing[r._id]}
               className="px-4 py-2 bg-teal-500 text-white rounded-lg"

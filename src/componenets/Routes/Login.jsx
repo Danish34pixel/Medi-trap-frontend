@@ -30,7 +30,6 @@ const InputField = ({
   name,
   type = "text",
   placeholder,
-  required = false,
   showPasswordToggle = false,
   form,
   handleChange,
@@ -38,6 +37,7 @@ const InputField = ({
   setFocusedField,
   showPassword,
   setShowPassword,
+  error,
 }) => (
   <div className="relative group">
     <label
@@ -65,9 +65,10 @@ const InputField = ({
         onChange={handleChange}
         onFocus={() => setFocusedField(name)}
         onBlur={() => setFocusedField(null)}
-        required={required}
         className={`block w-full pl-10 pr-12 py-3 border rounded-lg shadow-sm placeholder-gray-500 transition-all duration-300 transform hover:scale-[1.01] focus:scale-[1.01] ${
-          focusedField === name
+          error
+            ? "border-red-400 ring-2 ring-red-100 bg-red-50/60"
+            : focusedField === name
             ? "border-blue-500 ring-2 ring-blue-200 bg-blue-50/50"
             : "border-gray-300 hover:border-gray-400 bg-white"
         }`}
@@ -86,6 +87,9 @@ const InputField = ({
         </button>
       )}
     </div>
+    {error && (
+      <p className="mt-1.5 text-xs font-semibold text-red-600">{error}</p>
+    )}
   </div>
 );
 
@@ -93,6 +97,7 @@ const Login = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "" });
   const [message, setMessage] = useState("");
+  const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
@@ -112,12 +117,20 @@ const Login = () => {
 
   const handleChange = (e) => {
   setForm({ ...form, [e.target.name]: e.target.value });
+  if (errors[e.target.name] || message) {
+    setErrors((p) => ({ ...p, [e.target.name]: undefined }));
+    setMessage("");
+  }
   };
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!form.email || !form.password) {
-      setMessage("Please enter your credentials to continue.");
+    const nextErrors = {};
+    if (!form.email.trim()) nextErrors.email = "Email is required";
+    if (!form.password) nextErrors.password = "Password is required";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setMessage("");
       return;
     }
     setIsLoading(true);
@@ -149,7 +162,12 @@ const Login = () => {
         setTrialExpired(true);
         return;
       }
-      setMessage(err.message || "Login failed. Please check your credentials.");
+      if (err.status === 401) {
+        setErrors({ email: " ", password: " " });
+        setMessage("Invalid credentials");
+      } else {
+        setMessage(err.message || "Login failed. Please check your credentials.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -226,6 +244,7 @@ const Login = () => {
                 handleChange={handleChange}
                 focusedField={focusedField}
                 setFocusedField={setFocusedField}
+                error={errors.email}
               />
 
               <InputField
@@ -242,6 +261,7 @@ const Login = () => {
                 setFocusedField={setFocusedField}
                 showPassword={showPassword}
                 setShowPassword={setShowPassword}
+                error={errors.password}
               />
 
               <div className="flex items-center justify-between text-sm">

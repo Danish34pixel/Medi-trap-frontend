@@ -2,7 +2,8 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { apiUrl } from "../config/api";
 import { getCookie } from "../utils/cookies";
-import { Pill, ArrowLeft, Package, ShoppingBag } from "lucide-react";
+import { ArrowLeft, ShoppingBag } from "lucide-react";
+import MedicineIcon from "../ui/MedicineIcon";
 
 export default function CompanyProducts() {
   const { id } = useParams();
@@ -22,8 +23,8 @@ export default function CompanyProducts() {
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
         const [rCompany, rMedicines] = await Promise.all([
-          fetch(apiUrl(`/api/company`), { headers }),
-          fetch(apiUrl(`/api/medicine`), { headers }),
+          fetch(apiUrl(`/api/company?limit=1000`), { headers }),
+          fetch(apiUrl(`/api/medicine?limit=1000`), { headers }),
         ]);
 
         const jCompany = await rCompany.json().catch(() => ({}));
@@ -110,7 +111,7 @@ export default function CompanyProducts() {
           <div className="bg-white rounded-3xl shadow-lg p-8 border border-gray-100">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg">
-                <Package className="w-8 h-8 text-white" />
+                <span className="bg-white rounded-full p-1 flex"><MedicineIcon className="w-9 h-9" /></span>
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">{title}</h1>
@@ -156,7 +157,7 @@ export default function CompanyProducts() {
             {medicines.length === 0 ? (
               <div className="bg-white rounded-3xl shadow-lg p-16 text-center border border-gray-100">
                 <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Package className="w-10 h-10 text-gray-400" />
+                  <MedicineIcon className="w-12 h-12" />
                 </div>
                 <h3 className="text-xl font-semibold text-gray-900 mb-2">
                   No Products Found
@@ -174,8 +175,8 @@ export default function CompanyProducts() {
                   >
                     <div className="p-6">
                       <div className="flex items-start gap-4">
-                        <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-500 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
-                          <Pill className="w-7 h-7 text-white" />
+                        <div className="w-14 h-14 rounded-xl bg-white ring-1 ring-sky-100 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
+                          <MedicineIcon className="w-7 h-7 text-white" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <h3 className="font-bold text-lg text-gray-900 mb-1 group-hover:text-blue-600 transition-colors line-clamp-2">

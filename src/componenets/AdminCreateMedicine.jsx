@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Pill,
   Building2,
   Package,
   CheckCircle2,
@@ -16,6 +15,7 @@ import PageHeader from "./ui/PageHeader";
 import Card from "./ui/Card";
 import Input from "./ui/Input";
 import Btn from "./stockistComponents/Btn";
+import MedicineIcon from "./ui/MedicineIcon";
 
 export default function AdminCreateMedicine() {
   const [form, setForm] = useState({ name: "", company: "", stockists: [] });
@@ -96,13 +96,13 @@ export default function AdminCreateMedicine() {
   useEffect(() => {
     (async () => {
       try {
-        const resC = await fetch(apiUrl("/api/company"));
+        const resC = await fetch(apiUrl("/api/company?limit=1000"));
         const jsonC = await resC.json().catch(() => ({}));
         const companiesData = (jsonC && jsonC.data) || [];
         if (resC.ok && Array.isArray(companiesData))
           setCompanies(companiesData);
 
-        const resS = await fetch(apiUrl("/api/stockist"));
+        const resS = await fetch(apiUrl("/api/stockist?limit=1000"));
         const jsonS = await resS.json().catch(() => ({}));
         const stockistsData = (jsonS && jsonS.data) || [];
         if (resS.ok && Array.isArray(stockistsData))
@@ -276,7 +276,7 @@ export default function AdminCreateMedicine() {
             {/* Medicine Name Section */}
             <div>
               <h2 className="text-base font-bold text-slate-700 mb-4 flex items-center gap-2">
-                <Pill className="text-blue-500" size={18} />
+                <MedicineIcon className="text-blue-500" size={18} />
                 Medicine Details
               </h2>
               <Input

@@ -5,23 +5,24 @@ import {
   Package,
   PlusCircle,
   UserPlus,
-  Pill,
   ChevronRight,
   Megaphone,
   Bell,
+  Store,
 } from "lucide-react";
 import PageHeader from "./ui/PageHeader";
 import Card from "./ui/Card";
+import MedicineIcon from "./ui/MedicineIcon";
 
 // Mirrors Nebula's Admin/index.jsx menu: one row per admin task, each with
 // its own gradient icon accent (blue/teal/amber/indigo/pink) + chevron.
 const MENU_ITEMS = [
   {
     title: "Purchaser Management",
-    subtitle: "Approve or decline purchaser registrations",
+    subtitle: "View all registered purchasers",
     icon: Users,
     gradient: "from-blue-500 to-blue-600",
-    path: "/user-admin",
+    path: "/admin/purchasers",
   },
   {
     title: "Stockist Management",
@@ -29,6 +30,13 @@ const MENU_ITEMS = [
     icon: Package,
     gradient: "from-teal-500 to-teal-600",
     path: "/admin/stockists",
+  },
+  {
+    title: "Medical Management",
+    subtitle: "Approve or decline medical retailer registrations",
+    icon: Store,
+    gradient: "from-rose-500 to-rose-600",
+    path: "/user-admin",
   },
   {
     title: "Create Company",
@@ -47,8 +55,8 @@ const MENU_ITEMS = [
   {
     title: "Create Medicine",
     subtitle: "Add new medicine with assignments",
-    icon: Pill,
-    gradient: "from-pink-400 to-pink-600",
+    icon: MedicineIcon,
+    gradient: "from-white to-white ring-1 ring-pink-200",
     path: "/adminCreateMedicine",
   },
   {
