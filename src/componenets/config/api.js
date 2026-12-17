@@ -141,8 +141,8 @@
 // -------------------------
 
 // Remote backend (use the requested Render URL by default or override with env)
-const REMOTE_API =
-  import.meta.env.VITE_REMOTE_API || "https://api.medi-trap.com";
+// Production API comes only from env (VITE_REMOTE_API, set in Vercel/hosting env vars).
+const REMOTE_API = import.meta.env.VITE_REMOTE_API || "";
 
 // Local/dev fallback (used only in development)
 const DEV_FALLBACK =
