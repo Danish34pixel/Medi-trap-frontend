@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SSetupData>
+  <deviceName>dlc_apex_slidewave</deviceName>
+  <datFile>content.xml</datFile>
+  <timeStamp>06/12/2026 12:00:00</timeStamp>
+  <nameHash>apex_slidewave</nameHash>
+  <contentChangeSets />
+  <contentChangeSetGroups>
+    <Item>
+      <NameHash>GROUP_STARTUP</NameHash>
+      <ContentChangeSets>
+        <Item>APEX_SLIDEWAVE_AUTOGEN</Item>
+      </ContentChangeSets>
+    </Item>
+  </contentChangeSetGroups>
+  <startupScript />
+  <scriptCallstackSize>0</scriptCallstackSize>
+  <type>EXTRACONTENT_COMPAT_PACK</type>
+  <order value="100" />
+  <minorOrder value="0" />
+  <isLevelPack value="false" />
+  <dependencyPackHash />
+  <requiredVersion />
+  <subPackCount value="0" />
+</SSetupData>
+
