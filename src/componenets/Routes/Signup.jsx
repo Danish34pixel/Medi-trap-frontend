@@ -13,6 +13,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { apiUrl } from "../config/api";
+import { persistAuthState } from "../utils/authFlow";
 import { setCookie, getCookie } from "../utils/cookies";
 import Card from "../ui/Card";
 import Input from "../ui/Input";
@@ -167,13 +168,20 @@ const Signup = () => {
         throw err;
       }
       if (data.success) {
-        setMessage("Registration successful! You can now log in.");
+        setMessage("Registration successful! Choose a plan to activate your account.");
+        // Keep the session so the plan/payment page can create an order.
+        persistAuthState({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          user: data.user,
+          role: data.user?.role || "medical_owner",
+        });
         // Persist pending user id so verification/approval flows can pick it up
         try {
           const id = data.user?._id || data.user?.id || null;
           if (id) localStorage.setItem("pendingUserId", String(id));
         } catch (e) {}
-        setTimeout(() => navigate("/medical-middle"), 2000);
+        setTimeout(() => navigate("/SubscriptionPlans"), 1200);
       } else {
         throw new Error("Invalid response format from server");
       }
