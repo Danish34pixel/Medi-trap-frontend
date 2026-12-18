@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Mail, Lock, Shield } from "lucide-react";
 import Logo from "../Logo";
-import { postJson, API_BASE } from "../config/api";
+import { postJson, API_BASE, stockistCheckoutUrl } from "../config/api";
 import {
   applyAuthResult,
   isTrialExpiredResponse,
@@ -19,7 +19,7 @@ const ROLE = "stockist";
 // backend-hosted Razorpay checkout. The payment-only token goes in the URL
 // #fragment so it is never sent to any server.
 function goToStockistCheckout(paymentToken) {
-  window.location.href = `${API_BASE}/api/stockist-payment/checkout#t=${encodeURIComponent(paymentToken)}`;
+  window.location.href = stockistCheckoutUrl(paymentToken);
 }
 
 export default function StockistLogin() {
