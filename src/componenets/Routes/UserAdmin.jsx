@@ -51,7 +51,9 @@ const UserAdmin = () => {
         const envUrl = import.meta.env.VITE_API_URL || "";
         const isLocalEnv =
           /^https?:\/\/(localhost|127(?:\.0\.0\.1)?)(:?\d*)?/i.test(envUrl);
-        const fallbackBase = isLocalEnv ? envUrl : "https://api.medi-trap.com";
+        const fallbackBase = isLocalEnv
+          ? envUrl
+          : import.meta.env.VITE_REMOTE_API || envUrl;
         const fallbackUrl = `${fallbackBase.replace(/\/+$/, "")}/api/user`;
         try {
           res = await fetch(fallbackUrl, {

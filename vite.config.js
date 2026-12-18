@@ -15,7 +15,7 @@ export default defineConfig(({ command, mode }) => {
             // so calling `/api/*` from the Vite app forwards to
             // Use the deployed backend during local frontend development.
             "/api": {
-              target: "https://api.medi-trap.com",
+              target: "https://meditrap.tech",
               changeOrigin: true,
               secure: false,
               rewrite: (path) => path.replace(/^\/api/, "/api"),

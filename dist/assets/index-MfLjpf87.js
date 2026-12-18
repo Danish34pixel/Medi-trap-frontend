@@ -2436,29 +2436,27 @@ const Ma = ({ navigation: s }) => {
                         e.jsxs("div", {
                           className: "flex flex-wrap gap-3",
                           children: [
-                            P.items
-                              .slice(0, 2)
-                              .map((A, R) =>
-                                e.jsxs(
-                                  "div",
-                                  {
-                                    className:
-                                      "flex items-center gap-2 bg-gradient-to-r from-blue-50 to-teal-50 rounded-full px-4 py-2 border border-blue-100 shadow-sm",
-                                    children: [
-                                      e.jsx("span", {
-                                        className: "text-base text-blue-600",
-                                        children: E(A),
-                                      }),
-                                      e.jsx("span", {
-                                        className:
-                                          "text-gray-700 text-sm font-medium font-inter",
-                                        children: A,
-                                      }),
-                                    ],
-                                  },
-                                  R,
-                                ),
+                            P.items.slice(0, 2).map((A, R) =>
+                              e.jsxs(
+                                "div",
+                                {
+                                  className:
+                                    "flex items-center gap-2 bg-gradient-to-r from-blue-50 to-teal-50 rounded-full px-4 py-2 border border-blue-100 shadow-sm",
+                                  children: [
+                                    e.jsx("span", {
+                                      className: "text-base text-blue-600",
+                                      children: E(A),
+                                    }),
+                                    e.jsx("span", {
+                                      className:
+                                        "text-gray-700 text-sm font-medium font-inter",
+                                      children: A,
+                                    }),
+                                  ],
+                                },
+                                R,
                               ),
+                            ),
                             P.items.length > 2 &&
                               e.jsxs("div", {
                                 className:
