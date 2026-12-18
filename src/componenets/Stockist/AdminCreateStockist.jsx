@@ -236,7 +236,14 @@ export default function MedTrapStockistForm() {
 
       const res = await fetch(apiUrl("/api/stockist/register"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          // The server recognises admin-created accounts by this verified
+          // token (onboarding fee is waived for them).
+          ...(localStorage.getItem("token")
+            ? { Authorization: `Bearer ${localStorage.getItem("token")}` }
+            : {}),
+        },
         body: JSON.stringify(payload),
         credentials: "include",
       });

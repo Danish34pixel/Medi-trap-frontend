@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Mail, Lock, Shield } from "lucide-react";
 import Logo from "../Logo";
-import { postJson } from "../config/api";
+import { postJson, API_BASE } from "../config/api";
 import {
   applyAuthResult,
   isTrialExpiredResponse,
@@ -14,6 +14,13 @@ import {
 import PaymentRequiredModal from "../ui/PaymentRequiredModal";
 
 const ROLE = "stockist";
+
+// Registration fee unpaid / monthly maintenance overdue: continue on the
+// backend-hosted Razorpay checkout. The payment-only token goes in the URL
+// #fragment so it is never sent to any server.
+function goToStockistCheckout(paymentToken) {
+  window.location.href = `${API_BASE}/api/stockist-payment/checkout#t=${encodeURIComponent(paymentToken)}`;
+}
 
 export default function StockistLogin() {
   const navigate = useNavigate();
@@ -42,6 +49,7 @@ export default function StockistLogin() {
       const data = await postJson("/auth/login", { email, password, role: ROLE });
 
       if (data.success === false) {
+        if (data.paymentToken) return goToStockistCheckout(data.paymentToken);
         if (isTrialExpiredResponse(false, data)) {
           setAccountStatus(handleTrialExpired(data, { requestedRole: ROLE }));
           setTrialExpired(true);
@@ -54,6 +62,9 @@ export default function StockistLogin() {
       saveRememberedIdentifier(ROLE, email, rememberMe);
       applyAuthResult(data, { requestedRole: ROLE, navigate });
     } catch (err) {
+      if (err.body && err.body.paymentToken) {
+        return goToStockistCheckout(err.body.paymentToken);
+      }
       if (err.body && isTrialExpiredResponse(false, err.body)) {
         setAccountStatus(handleTrialExpired(err.body, { requestedRole: ROLE }));
         setTrialExpired(true);
