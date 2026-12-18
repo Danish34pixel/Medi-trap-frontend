@@ -491,3 +491,14 @@ export const postJson = async (path, data, options = {}) => {
   }
 };
 export default API_BASE;
+
+// Stockist Rs.100 / maintenance checkout page. Razorpay only allows checkout
+// from the approved website, so in production the page is opened through the
+// frontend's own domain (vercel.json proxies /api/stockist-payment/* to the
+// backend); locally it is opened on the backend directly.
+export const stockistCheckoutUrl = (paymentToken) => {
+  const host = typeof window !== "undefined" ? window.location.hostname : "";
+  const local = host === "localhost" || host.startsWith("127.");
+  const base = local ? API_BASE : window.location.origin;
+  return `${base}/api/stockist-payment/checkout#t=${encodeURIComponent(paymentToken)}`;
+};

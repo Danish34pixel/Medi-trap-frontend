@@ -1,9 +1,16 @@
 {
   "rewrites": [
     {
+      "source": "/api/stockist-payment/:path*",
+      "destination": "https://meditrap.tech/api/stockist-payment/:path*"
+    },
+    {
       "source": "/favicon.ico",
       "destination": "/gemini_generated_image_hnxythhnxythhnxy-removebg-preview.png"
     },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

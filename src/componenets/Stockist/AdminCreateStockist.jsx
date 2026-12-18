@@ -14,7 +14,7 @@ import {
   Camera,
   Check,
 } from "lucide-react";
-import { apiUrl, API_BASE } from "../config/api";
+import { apiUrl, API_BASE, stockistCheckoutUrl } from "../config/api";
 import { uploadToCloudinary } from "../../utils/cloudinaryUpload";
 import Input from "../ui/Input";
 import PageHeader from "../ui/PageHeader";
@@ -267,7 +267,7 @@ export default function MedTrapStockistForm() {
       // backend-hosted Razorpay checkout. The payment-only token goes in the
       // URL #fragment so it is never sent to any server.
       if (json?.paymentRequired && json?.paymentToken) {
-        window.location.href = `${API_BASE}/api/stockist-payment/checkout#t=${encodeURIComponent(json.paymentToken)}`;
+        window.location.href = stockistCheckoutUrl(json.paymentToken);
         return;
       }
 
