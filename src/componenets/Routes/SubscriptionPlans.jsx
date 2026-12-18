@@ -23,6 +23,17 @@ function loadRazorpay() {
   });
 }
 
+// Public Key ID only (never a secret). The backend's key is authoritative: the
+// order was created with it, so if the two ever differ we use the backend's.
+function checkoutKey(backendKey) {
+  const envKey = import.meta.env.VITE_RAZORPAY_KEY_ID;
+  if (envKey && backendKey && envKey !== backendKey) {
+    console.warn("VITE_RAZORPAY_KEY_ID differs from the backend key; using the backend key.");
+    return backendKey;
+  }
+  return envKey || backendKey;
+}
+
 function readUser() {
   try {
     const raw = JSON.parse(localStorage.getItem("user") || "null");
@@ -57,9 +68,21 @@ export default function SubscriptionPlans() {
       .finally(() => setLoading(false));
   }, [navigate]);
 
-  const afterPayment = async () => {
+  // `status` is what the backend reported after it confirmed the payment with
+  // Razorpay; the browser callback alone never decides anything.
+  const afterPayment = async (status) => {
     try {
-      if (user) localStorage.setItem("user", JSON.stringify({ ...user, accountStatus: "active" }));
+      if (user) {
+        localStorage.setItem(
+          "user",
+          JSON.stringify({
+            ...user,
+            accountStatus: status?.accountStatus || "active",
+            subscriptionPlan: status?.subscriptionPlan ?? user.subscriptionPlan,
+            subscriptionEndDate: status?.subscriptionEndDate ?? user.subscriptionEndDate,
+          })
+        );
+      }
     } catch (e) {}
 
     // Purchasers choose stockists at signup; that request waits until payment.
@@ -90,8 +113,9 @@ export default function SubscriptionPlans() {
     try {
       await loadRazorpay();
       const order = await postJson("/api/payment/create-order", { planKey: selected }, NO_COOKIES);
+      let settled = false;
       const rzp = new window.Razorpay({
-        key: order.keyId,
+        key: checkoutKey(order.keyId),
         amount: order.amount,
         currency: order.currency,
         order_id: order.orderId,
@@ -99,14 +123,25 @@ export default function SubscriptionPlans() {
         description: `${order.plan.label} subscription`,
         prefill: { name: user?.ownerName || user?.fullName || "", email: user?.email || "", contact: user?.contactNo || "" },
         theme: { color: "#4f46e5" },
-        modal: { ondismiss: () => setPaying(false) },
+        modal: {
+          ondismiss: () => {
+            // Closing checkout without paying (or after a callback, which sets its own state).
+            if (!settled) setError("Payment cancelled. You have not been charged.");
+            setPaying(false);
+          },
+        },
         handler: async (resp) => {
+          settled = true;
+          setError("");
           try {
-            await postJson("/api/payment/verify", resp, NO_COOKIES);
-            await afterPayment();
+            const status = await postJson("/api/payment/verify", resp, NO_COOKIES);
+            await afterPayment(status);
           } catch (e) {
             setError(
-              "Payment received but verification failed. Do not pay again - refresh this page or contact support with payment id " +
+              (e?.body?.retryable
+                ? "Your payment is still being confirmed. "
+                : "Payment received but verification failed. ") +
+                "Do not pay again - refresh this page in a minute or contact support with payment id " +
                 (resp.razorpay_payment_id || "")
             );
             setPaying(false);
@@ -114,6 +149,7 @@ export default function SubscriptionPlans() {
         },
       });
       rzp.on("payment.failed", (r) => {
+        settled = true;
         setError(r?.error?.description || "Payment failed. Please try again.");
         setPaying(false);
       });
