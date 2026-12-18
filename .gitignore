@@ -3,3 +3,5 @@ node_modules
 
 # Never publish env templates
 .env.example
+dist/
+public/rzp-key.csv

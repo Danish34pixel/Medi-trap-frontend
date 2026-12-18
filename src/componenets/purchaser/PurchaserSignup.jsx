@@ -247,11 +247,21 @@ export default function PurchaserSignup() {
         }
       } catch (e) {}
 
-      // Then send purchasing-card request to notify selected stockists
-      const token = localStorage.getItem("token"); // set by saveSession above
-      const reqJson = await postJson(
-        "/api/purchasing-card/request",
-        {
+      // The purchasing-card request is only allowed for paid accounts, so it
+      // is stored here and sent by the plans page right after payment.
+      try {
+        localStorage.setItem("role", "purchaser");
+        localStorage.setItem(
+          "user",
+          JSON.stringify({
+            ...(created.purchaser || {}),
+            email: formData.email,
+            contactNo: formData.contactNo,
+            role: "purchaser",
+          })
+        );
+      } catch (e) {}
+      const cardPayload = {
           stockistIds: selectedStockists,
           purchaserId: created.purchaser?._id || created.data?._id,
           requester: { fullName: formData.fullName, email: formData.email },
@@ -267,22 +277,14 @@ export default function PurchaserSignup() {
               created.data?.photo ||
               created.purchaser?.personalPhoto,
           },
-        },
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          credentials: "omit",
-        }
-      );
-      // Persist pending purchasing request id so verification page can poll status
+      };
       try {
-        if (reqJson && reqJson.requestId) {
-          localStorage.setItem("pendingPurchasingRequestId", reqJson.requestId);
-        }
+        localStorage.setItem("pendingPurchasingCardPayload", JSON.stringify(cardPayload));
       } catch (e) {}
 
-      // navigate to purchaser verification flow
+      // Payment comes first; the plans page continues the flow afterwards.
       try {
-        navigate("/purchasermiddle");
+        navigate("/SubscriptionPlans");
       } catch (e) {}
 
       setSubmitStatus("success");
