@@ -177,7 +177,7 @@ export default function MedTrapStockistForm() {
     if (step === 1) {
       if (!form.name.trim()) next.name = "Firm name is required";
       if (!form.email.trim()) next.email = "Email is required";
-      else if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(form.email.trim()))
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
         next.email = "Enter a valid email address";
       const len = form.phone.trim().length;
       if (!len) next.phone = "Phone number is required";
