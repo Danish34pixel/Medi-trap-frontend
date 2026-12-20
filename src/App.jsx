@@ -13,6 +13,7 @@ import AdminPanel from "./componenets/AdminPanel";
 import AdminCreateStockist from "./componenets/Stockist/AdminCreateStockist";
 import AdminCreateCompany from "./componenets/AdminCreateCompany";
 import AdminCreateMedicine from "./componenets/AdminCreateMedicine";
+import AdminBulkMedicineImport from "./componenets/AdminBulkMedicineImport";
 import PurchaserDetails from "./componenets/PurchaserDetails";
 import StaffList from "./componenets/staff/StaffList";
 import StaffCreate from "./componenets/staff/StaffCreate";
@@ -96,6 +97,10 @@ const App = () => {
         <Route path="/stockist/verification" element={<Verification />} />
         <Route path="/adminCreateCompany" element={<AdminCreateCompany />} />
         <Route path="/adminCreateMedicine" element={<AdminCreateMedicine />} />
+        <Route
+          path="/admin/bulk-medicine-import"
+          element={admin(<AdminBulkMedicineImport />)}
+        />
         <Route path="/adminCreateStaff" element={<StaffCreate />} />
         <Route path="/staff-login" element={<StaffLogin />} />
         <Route path="/staff-verification" element={<StaffVerification />} />
