@@ -490,6 +490,75 @@ export const postJson = async (path, data, options = {}) => {
     throw err;
   }
 };
+// Authenticated raw fetch: attaches the bearer token and, on a 401, refreshes
+// the access token once (same flow as fetchJson) before retrying.
+const authedRaw = async (path, init = {}, retried = false) => {
+  const token = localStorage.getItem("token");
+  const res = await fetch(apiUrl(path), {
+    ...init,
+    headers: {
+      ...(init.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (res.status === 401 && !retried) {
+    const newToken = await tryRefreshAccessToken();
+    if (newToken) return authedRaw(path, init, true);
+    clearAuthStorage();
+  }
+  return res;
+};
+
+const parseBody = async (res) => {
+  const text = await res.text();
+  const isJson = res.headers.get("content-type")?.includes("application/json");
+  return text && isJson ? JSON.parse(text) : text;
+};
+
+// Multipart upload with auth + refresh. The browser sets the Content-Type
+// boundary itself, so none is passed here.
+export const uploadForm = async (path, formData, options = {}) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeout || 180000);
+  try {
+    const res = await authedRaw(path, {
+      method: "POST",
+      body: formData,
+      signal: controller.signal,
+    });
+    const body = await parseBody(res);
+    if (!res.ok) {
+      const err = new Error(body?.message || `Request failed ${res.status}`);
+      err.status = res.status;
+      err.body = body;
+      throw err;
+    }
+    return body;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// Authenticated file download (template, error report). Triggers a browser save.
+export const downloadFile = async (path, filename) => {
+  const res = await authedRaw(path);
+  if (!res.ok) {
+    const body = await parseBody(res).catch(() => null);
+    const err = new Error(body?.message || `Download failed ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 export default API_BASE;
 
 // Stockist Rs.100 / maintenance checkout page. Razorpay only allows checkout

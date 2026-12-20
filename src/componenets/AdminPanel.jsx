@@ -9,6 +9,8 @@ import {
   Megaphone,
   Bell,
   Store,
+  FileSpreadsheet,
+  LayoutDashboard,
 } from "lucide-react";
 import PageHeader from "./ui/PageHeader";
 import Card from "./ui/Card";
@@ -17,6 +19,13 @@ import MedicineIcon from "./ui/MedicineIcon";
 // Mirrors Nebula's Admin/index.jsx menu: one row per admin task, each with
 // its own gradient icon accent (blue/teal/amber/indigo/pink) + chevron.
 const MENU_ITEMS = [
+  {
+    title: "Dashboard",
+    subtitle: "Open the main dashboard (medicine & company search)",
+    icon: LayoutDashboard,
+    gradient: "from-sky-500 to-sky-600",
+    path: "/dashboard",
+  },
   {
     title: "Purchaser Management",
     subtitle: "View all registered purchasers",
@@ -58,6 +67,13 @@ const MENU_ITEMS = [
     icon: MedicineIcon,
     gradient: "from-white to-white ring-1 ring-pink-200",
     path: "/adminCreateMedicine",
+  },
+  {
+    title: "Bulk Medicine Import",
+    subtitle: "Import medicines from Excel for a stockist's company",
+    icon: FileSpreadsheet,
+    gradient: "from-violet-500 to-violet-600",
+    path: "/admin/bulk-medicine-import",
   },
   {
     title: "Ads Management",
