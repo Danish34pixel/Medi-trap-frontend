@@ -39,6 +39,7 @@ const Screen = ({ navigation: navProp }) => {
   const [selectedSection, setSelectedSection] = useState(null); // index
   const [fullscreenStockist, setFullscreenStockist] = useState(null); // index for fullscreen modal
   const [isAdmin, setIsAdmin] = useState(false);
+  const [showAllMedicines, setShowAllMedicines] = useState(false);
   const [sectionData, setSectionData] = useState([]);
   const [page, setPage] = useState(1);
   const [limit] = useState(10);
@@ -537,7 +538,10 @@ const Screen = ({ navigation: navProp }) => {
       <article
         key={section._id || index}
         className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden mb-6 mx-2 lg:mx-0 lg:mb-0 flex flex-col justify-between h-full transform hover:-translate-y-1 lg:hover:scale-[1.02] hover:shadow-2xl transition-all duration-300 backdrop-blur-sm"
-        onClick={() => setFullscreenStockist(index)}
+        onClick={() => {
+          setShowAllMedicines(false);
+          setFullscreenStockist(index);
+        }}
         role="button"
       >
         {section.image ? (
@@ -637,6 +641,7 @@ const Screen = ({ navigation: navProp }) => {
             <button
               onClick={(e) => {
                 e.stopPropagation();
+                setShowAllMedicines(false);
                 setFullscreenStockist(index);
               }}
               className="p-2 rounded-full hover:bg-slate-100 transition-colors group"
@@ -844,7 +849,10 @@ const Screen = ({ navigation: navProp }) => {
                   </div>
                 </div>
                 <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
-                  {currentSection.Medicines.slice(0, 6).map((medicine, idx) => (
+                  {(showAllMedicines
+                    ? currentSection.Medicines
+                    : currentSection.Medicines.slice(0, 6)
+                  ).map((medicine, idx) => (
                     <div
                       key={idx}
                       className="flex items-center gap-4 p-3 bg-slate-50 rounded-xl border border-slate-100"
@@ -861,8 +869,13 @@ const Screen = ({ navigation: navProp }) => {
                     </div>
                   ))}
                   {currentSection.Medicines.length > 6 && (
-                    <button className="col-span-full w-full mt-3 p-3 bg-slate-100 rounded-xl text-slate-700 font-semibold hover:bg-slate-200 transition-all">
-                      View All {currentSection.Medicines.length} Medicines
+                    <button
+                      onClick={() => setShowAllMedicines((v) => !v)}
+                      className="col-span-full w-full mt-3 p-3 bg-slate-100 rounded-xl text-slate-700 font-semibold hover:bg-slate-200 transition-all"
+                    >
+                      {showAllMedicines
+                        ? "Show Less"
+                        : `View All ${currentSection.Medicines.length} Medicines`}
                     </button>
                   )}
                 </div>
