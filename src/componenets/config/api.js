@@ -142,6 +142,8 @@
 
 // Remote backend (use the requested Render URL by default or override with env)
 // Production API comes only from env (VITE_REMOTE_API, set in Vercel/hosting env vars).
+import { secureAttributes } from "../utils/cookies";
+
 const REMOTE_API = import.meta.env.VITE_REMOTE_API || "";
 
 // Keep local requests on the Vite origin so its /api proxy handles them.
@@ -213,18 +215,52 @@ export const apiUrl = (path = "") => {
 // };
 // Port of the RN app's tryRefreshAccessToken (APP_WIRING_REFERENCE.md §4):
 // POSTs the stored refresh token to /api/auth/refresh for a new access token.
-const tryRefreshAccessToken = async () => {
+// Single flight: the backend accepts each refresh token once, so only one
+// refresh may run at a time. Requests in this tab share one promise; the Web
+// Lock makes other tabs wait, and they then reuse the new token.
+let refreshInFlight = null;
+
+const withRefreshLock = (task) =>
+  typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("meditrap-auth-refresh", task)
+    : task();
+
+// `staleToken` is the access token the failed request was sent with.
+const tryRefreshAccessToken = (staleToken) => {
+  if (!refreshInFlight) {
+    refreshInFlight = withRefreshLock(() => refreshOnce(staleToken)).finally(
+      () => {
+        refreshInFlight = null;
+      },
+    );
+  }
+  return refreshInFlight;
+};
+
+const refreshOnce = async (staleToken) => {
+  // Already refreshed by an earlier request or another tab.
+  const current = localStorage.getItem("token");
+  if (current && current !== staleToken) return current;
+
   const refreshToken = localStorage.getItem("refreshToken");
   if (!refreshToken) return null;
+  // A hung request must not hold the lock forever.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const res = await fetch(apiUrl("/auth/refresh"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
+      signal: controller.signal,
     });
     if (!res.ok) return null;
     const data = await res.json().catch(() => null);
     const newToken = data && (data.accessToken || data.token);
+    // Signed out or signed in again while waiting: drop this result.
+    if (localStorage.getItem("refreshToken") !== refreshToken) {
+      return localStorage.getItem("token");
+    }
     if (newToken) {
       localStorage.setItem("token", newToken);
       // Backend issues a fresh refresh token alongside each access token.
@@ -235,12 +271,14 @@ const tryRefreshAccessToken = async () => {
       try {
         document.cookie = `token=${encodeURIComponent(newToken)}; expires=${new Date(
           Date.now() + 7 * 864e5,
-        ).toUTCString()}; path=/`;
+        ).toUTCString()}; path=/${secureAttributes()}`;
       } catch (e) {}
     }
     return newToken || null;
   } catch (e) {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 };
 
@@ -274,11 +312,12 @@ export const fetchJson = async (path, options = {}) => {
   const res = await fetch(url, opts);
 
   if (res.status === 401 && !options._isRetry) {
-    const newToken = await tryRefreshAccessToken();
+    const newToken = await tryRefreshAccessToken(token);
     if (newToken) {
       return fetchJson(path, { ...options, _isRetry: true });
     }
-    clearAuthStorage();
+    // Do not wipe a session that replaced the failed one meanwhile.
+    if (localStorage.getItem("token") === token) clearAuthStorage();
   }
 
   const text = await res.text();
@@ -498,9 +537,9 @@ const authedRaw = async (path, init = {}, retried = false) => {
     },
   });
   if (res.status === 401 && !retried) {
-    const newToken = await tryRefreshAccessToken();
+    const newToken = await tryRefreshAccessToken(token);
     if (newToken) return authedRaw(path, init, true);
-    clearAuthStorage();
+    if (localStorage.getItem("token") === token) clearAuthStorage();
   }
   return res;
 };

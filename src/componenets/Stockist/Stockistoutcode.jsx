@@ -18,6 +18,7 @@ import {
 import IdentityCard from "../stockistComponents/IdentityCard";
 import StockistApprovals from "./StockistApprovals";
 import StockistDemands from "./StockistDemands";
+import StockistBillingCard from "./StockistBillingCard";
 import { motion } from "framer-motion";
 import MedicineIcon from "../ui/MedicineIcon";
 
@@ -766,6 +767,8 @@ export default function PharmacyStockist() {
             onPrint={() => window.print()}
           />
         </motion.div>
+
+        <StockistBillingCard />
 
         {/* Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 px-4 py-3">
