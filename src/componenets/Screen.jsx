@@ -1,3 +1,4 @@
+import { indexCompanies, loadCompanyPage } from "./utils/companyMedicines";
 import React, { useEffect, useState } from "react";
 import API_BASE, { apiUrl } from "./config/api";
 import {
@@ -10,7 +11,68 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Phone, MapPin, Eye, ChevronLeft, ChevronRight, X, Info } from "lucide-react";
 import MedicineIcon from "./ui/MedicineIcon";
 
-const Screen = ({ navigation: navProp }) => {
+function CompanyMedicines({ stockist, company, companyIds }) {
+  const [medicines, setMedicines] = useState([]);
+  const [cursor, setCursor] = useState(null);
+  const [next, setNext] = useState(null);
+  const [visible, setVisible] = useState(30);
+  const [status, setStatus] = useState("loading");
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setStatus("loading");
+    loadCompanyPage({
+      stockist, company, companyIds, cursor,
+      request: async (path, options) => {
+        const response = await fetch(apiUrl(path), { ...options, credentials: "omit" });
+        if (!response.ok) throw new Error(`Catalogue request failed (${response.status})`);
+        return response.json();
+      },
+      signal: controller.signal,
+    }).then(({ rows, next }) => {
+      if (controller.signal.aborted) return;
+      setMedicines((previous) => [...previous, ...rows]);
+      setNext(next);
+      setStatus("done");
+    }).catch(() => {
+      if (!controller.signal.aborted) setStatus("error");
+    });
+    return () => controller.abort();
+  }, [stockist, company, companyIds, cursor, retry]);
+
+  function showMore() {
+    if (visible >= medicines.length) setCursor(next);
+    setVisible((count) => count + 30);
+  }
+
+  return (
+    <div className="px-3 py-2 text-sm text-slate-700" aria-live="polite">
+      <ul className="divide-y divide-slate-100">
+        {medicines.slice(0, visible).map((med) => (
+          <li key={med._id} className="flex items-center gap-2 py-2">
+            <MedicineIcon size={20} />
+            {medicineDisplayName(med)}
+          </li>
+        ))}
+      </ul>
+      {status === "loading" && <p>Loading medicines…</p>}
+      {status === "done" && !medicines.length && <p>No medicines listed for this company at this supplier.</p>}
+      {status === "error" && (
+        <button className="py-2 text-cyan-700" onClick={() => setRetry((n) => n + 1)}>
+          Couldn’t load medicines. Try again
+        </button>
+      )}
+      {status === "done" && (visible < medicines.length || next) && (
+        <button className="py-2 font-semibold text-cyan-700" onClick={showMore}>
+          Show more medicines
+        </button>
+      )}
+    </div>
+  );
+}
+
+const Screen = ({ navigation: navProp, searching, detail, setDetail }) => {
   const navigate = (() => {
     try {
       return useNavigate();
@@ -36,8 +98,19 @@ const Screen = ({ navigation: navProp }) => {
     goBack: () => window.history.back(),
   };
 
-  const [selectedSection, setSelectedSection] = useState(null); // index
-  const [fullscreenStockist, setFullscreenStockist] = useState(null); // index for fullscreen modal
+  const [expandedCompany, setExpandedCompany] = useState(null);
+  const dialogRef = React.useRef(null);
+  useEffect(() => {
+    if (!detail) return;
+    const dialog = dialogRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [detail]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAllMedicines, setShowAllMedicines] = useState(false);
   const [sectionData, setSectionData] = useState([]);
@@ -67,6 +140,7 @@ const Screen = ({ navigation: navProp }) => {
 
         const medicines = (jsonMedicine && jsonMedicine.data) || [];
         const companies = (jsonCompany && jsonCompany.data) || [];
+        const companyIdsByName = indexCompanies(companies);
 
         // (debug data removed in production UI)
 
@@ -270,6 +344,7 @@ const Screen = ({ navigation: navProp }) => {
                 : "",
               image: (s.logo && s.logo.url) || null,
               items,
+              companyIds: companyIdsByName,
               Medicines: meds,
             };
           });
@@ -540,7 +615,7 @@ const Screen = ({ navigation: navProp }) => {
         className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden mb-6 mx-2 lg:mx-0 lg:mb-0 flex flex-col justify-between h-full transform hover:-translate-y-1 lg:hover:scale-[1.02] hover:shadow-2xl transition-all duration-300 backdrop-blur-sm"
         onClick={() => {
           setShowAllMedicines(false);
-          setFullscreenStockist(index);
+          setDetail({ section, index });
         }}
         role="button"
       >
@@ -642,7 +717,7 @@ const Screen = ({ navigation: navProp }) => {
               onClick={(e) => {
                 e.stopPropagation();
                 setShowAllMedicines(false);
-                setFullscreenStockist(index);
+                setDetail({ section, index });
               }}
               className="p-2 rounded-full hover:bg-slate-100 transition-colors group"
               aria-label="View Details"
@@ -711,12 +786,13 @@ const Screen = ({ navigation: navProp }) => {
     </div>
   );
 
-  // Accepts an optional section and index for reuse
-  const renderDetailView = (
-    section = sectionData[selectedSection],
-    idx = selectedSection
-  ) => {
-    const currentSection = section;
+  const closeDetail = () => {
+    setExpandedCompany(null);
+    setShowAllMedicines(false);
+    setDetail(null);
+  };
+
+  const renderDetailView = (currentSection, idx) => {
     if (!currentSection) return null;
     const [color1, color2] = generateHealthColor(idx || 0);
 
@@ -729,7 +805,7 @@ const Screen = ({ navigation: navProp }) => {
               <div className="flex items-center gap-3">
                 {/* Close Button */}
                 <button
-                  onClick={() => setFullscreenStockist(null)}
+                  onClick={closeDetail}
                   className="p-2 rounded-full hover:bg-slate-100 transition-colors"
                   aria-label="Close"
                 >
@@ -803,42 +879,46 @@ const Screen = ({ navigation: navProp }) => {
               </div>
             </div>
 
-            {/* --- Companies Section --- */}
-            <div className="bg-white rounded-2xl shadow-md border border-slate-100 p-5 lg:p-6">
-              <h3 className="text-lg font-bold text-slate-800 mb-4">
-                Partner Companies
-              </h3>
-              {currentSection.items && currentSection.items.length > 0 ? (
-                <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
-                  {currentSection.items.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center gap-4 p-3.5 bg-slate-50 rounded-xl hover:bg-slate-100/80 transition-colors"
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-cyan-100 flex items-center justify-center shrink-0">
-                        <span className="text-lg text-cyan-600">
-                          {getHealthIcon(item)}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-slate-700 truncate">{item}</div>
-                      </div>
-                      <ChevronRight className="w-5 h-5 text-slate-300 shrink-0" />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 bg-slate-50 rounded-xl p-4">
-                  <Info className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span className="text-sm font-medium text-slate-500">
-                    No partner companies linked for this stockist yet.
-                  </span>
-                </div>
-              )}
-            </div>
-
+            {detail?.filter !== "medicine" && (
+              <div className="bg-white rounded-2xl shadow-md border border-slate-100 p-5 lg:p-6">
+                <h3 className="text-lg font-bold text-slate-800 mb-4">
+                  Partner Companies
+                </h3>
+                {currentSection.items && currentSection.items.length > 0 ? (
+                  <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
+                    {currentSection.items.map((item) => {
+                      const expanded = expandedCompany === item;
+                      return (
+                        <div key={item} className="min-w-0">
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            onClick={() => setExpandedCompany(expanded ? null : item)}
+                            className="flex w-full items-center gap-4 p-3.5 text-left bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors"
+                          >
+                            <span className="w-10 h-10 rounded-lg bg-cyan-100 flex items-center justify-center shrink-0">
+                              {getHealthIcon(item)}
+                            </span>
+                            <span className="flex-1 min-w-0 font-semibold text-slate-700">{item}</span>
+                            <ChevronRight className={`w-5 h-5 text-cyan-600 shrink-0 transition-transform ${expanded ? "rotate-90" : ""}`} />
+                          </button>
+                          {expanded && <CompanyMedicines stockist={currentSection._id} company={item} companyIds={currentSection.companyIds} />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 bg-slate-50 rounded-xl p-4">
+                    <Info className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span className="text-sm font-medium text-slate-500">
+                      No partner companies linked for this stockist yet.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
             {/* --- Available Medicines Section --- */}
-            {currentSection.Medicines && currentSection.Medicines.length > 0 && (
+            {!expandedCompany && detail?.filter !== "company" && currentSection.Medicines?.length > 0 && (
               <div className="bg-white rounded-2xl shadow-md border border-slate-100 p-5 lg:p-6">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-lg font-bold text-slate-800">
@@ -926,38 +1006,21 @@ const Screen = ({ navigation: navProp }) => {
 
   return (
     <div>
-      {fullscreenStockist === null ? (
-        <>
-          {selectedSection === null ? renderMainView() : renderDetailView()}
-          {selectedSection === null && renderBottomNavigation()}
-          {selectedSection === null && <div className="h-24 lg:hidden" />}
-        </>
-      ) : (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            width: "100vw",
-            height: "100vh",
-            zIndex: 9999,
-            background: "white",
-            overflowY: "auto",
-          }}
+      {!searching && renderMainView()}
+      {renderBottomNavigation()}
+      <div className="h-24 lg:hidden" />
+      {detail && (
+        <dialog
+          ref={dialogRef}
+          aria-label={detail.section.title}
+          onCancel={closeDetail}
+          className="fixed inset-0 m-0 w-full max-w-none h-dvh max-h-none overflow-y-auto overscroll-contain bg-white p-0 [overflow-wrap:anywhere]"
         >
-          {fullscreenStockist !== null &&
-            renderDetailViewForFullscreen(fullscreenStockist)}
-        </div>
+          {renderDetailView(detail.section, detail.index)}
+        </dialog>
       )}
     </div>
   );
-
-  // Helper for fullscreen modal detail view
-  function renderDetailViewForFullscreen(idx) {
-    const currentSection = sectionData[idx];
-    if (!currentSection) return null;
-    return renderDetailView(currentSection, idx);
-  }
 };
 
 export default Screen;

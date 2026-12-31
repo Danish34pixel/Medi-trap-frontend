@@ -11,14 +11,10 @@ export default defineConfig(({ command, mode }) => {
     server: isDev
       ? {
           proxy: {
-            // Proxy API calls during development to the local backend
-            // so calling `/api/*` from the Vite app forwards to
-            // Use the deployed backend during local frontend development.
             "/api": {
-              target: "https://meditrap.tech",
+              // target: "https://meditrap.tech",
+              target: "http://127.0.0.1:5002",
               changeOrigin: true,
-              secure: false,
-              rewrite: (path) => path.replace(/^\/api/, "/api"),
             },
           },
         }

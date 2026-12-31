@@ -144,12 +144,8 @@
 // Production API comes only from env (VITE_REMOTE_API, set in Vercel/hosting env vars).
 const REMOTE_API = import.meta.env.VITE_REMOTE_API || "";
 
-// Local/dev fallback (used only in development)
-const DEV_FALLBACK =
-  import.meta.env.VITE_API_URL ||
-  `http://${
-    typeof window !== "undefined" ? window.location.hostname : "localhost"
-  }:5000`;
+// Keep local requests on the Vite origin so its /api proxy handles them.
+const DEV_FALLBACK = window.location.origin;
 
 // Determine current mode
 const IS_DEV =

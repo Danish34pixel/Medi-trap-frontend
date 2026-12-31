@@ -5,6 +5,8 @@ import Screen from "./Screen";
 import { Siren } from "lucide-react";
 
 export default function Dashboard() {
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [detail, setDetail] = React.useState(null);
   // try to get react-router navigate; fallback to window.history
   let navigateFn;
   try {
@@ -43,7 +45,7 @@ export default function Dashboard() {
       </div>
       {/* Nav and Screen are expected to be React components (web). 
           They will receive a `navigation` prop similar to React Native. */}
-      <Nav navigation={navigation} />
+      <Nav onOpenStockist={setDetail} navigation={navigation} searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
       {/* Admin Panel button: belt-and-braces fallback for any admin user
           landing on /dashboard instead of /adminpanel (LOGIC_REFERENCE.md §1). */}
       {(() => {
@@ -76,7 +78,7 @@ export default function Dashboard() {
         }
         return null;
       })()}
-      <Screen navigation={navigation} />
+      <Screen detail={detail} setDetail={setDetail} navigation={navigation} searching={Boolean(searchQuery.trim())} />
     </div>
   );
 }
