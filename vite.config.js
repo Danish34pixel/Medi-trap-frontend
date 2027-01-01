@@ -14,7 +14,6 @@ export default defineConfig(({ command, mode }) => {
           proxy: {
             "/api": {
               target: "https://meditrap.tech",
-              // target: "http://127.0.0.1:5002",
               changeOrigin: true,
             },
           },

@@ -19,6 +19,7 @@ import IdentityCard from "../stockistComponents/IdentityCard";
 import StockistApprovals from "./StockistApprovals";
 import StockistDemands from "./StockistDemands";
 import StockistBillingCard from "./StockistBillingCard";
+import StockistMarketSearch from "./StockistMarketSearch";
 import { motion } from "framer-motion";
 import MedicineIcon from "../ui/MedicineIcon";
 
@@ -744,6 +745,8 @@ export default function PharmacyStockist() {
           </div>
         </div>
 
+        <StockistMarketSearch ownId={stockist?._id} />
+
         {/* ID Card */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -857,7 +860,7 @@ export default function PharmacyStockist() {
                   />
                   <input
                     type="text"
-                    placeholder={`Search ${activeTab}...`}
+                    placeholder={`Search my ${activeTab}...`}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     className="pl-12 pr-5 py-3.5 border-2 border-gray-200 bg-white rounded-2xl focus:ring-4 focus:ring-violet-200 focus:border-violet-400 outline-none transition-all w-full lg:w-80 text-sm font-semibold shadow-sm"
