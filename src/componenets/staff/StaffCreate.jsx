@@ -158,8 +158,8 @@ export default function StaffCreate() {
     // Staff log in with email + password, so both are mandatory (Nebula
     // enforces the same; Monster's staff-signup requires them).
     if (!form.email) return alert("Email is required.");
-    if (!form.password || form.password.length < 6)
-      return alert("Password must be at least 6 characters.");
+    if (!form.password || form.password.length < 8)
+      return alert("Password must be at least 8 characters.");
 
     const stockistName = user && (user.name || user.contactPerson);
     const asStockist = !isPublicSignup && !isAdminUser;

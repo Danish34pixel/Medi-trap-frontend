@@ -15,7 +15,6 @@ import {
   Check,
 } from "lucide-react";
 import { apiUrl, API_BASE } from "../config/api";
-import { uploadToCloudinary } from "../../utils/cloudinaryUpload";
 import Input from "../ui/Input";
 import PageHeader from "../ui/PageHeader";
 import Btn from "../stockistComponents/Btn";
@@ -33,7 +32,7 @@ const FileUploadCard = ({ label, onChange, preview, fileName }) => (
   <div className="mb-4">
     <label className="block text-xs font-medium text-gray-600 mb-2">{label}</label>
     <label className="block">
-      <input type="file" accept="image/*" onChange={onChange} className="hidden" />
+      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onChange} className="hidden" />
       <div className="relative bg-gradient-to-br from-role-stockist-from to-role-stockist-to rounded-3xl p-6 text-center cursor-pointer shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden">
         {preview ? (
           <div className="flex flex-col items-center gap-2">
@@ -183,8 +182,8 @@ export default function MedTrapStockistForm() {
       if (!len) next.phone = "Phone number is required";
       else if (len < 7 || len > 20)
         next.phone = "Enter a valid phone number (7-20 characters)";
-      if (!form.password || form.password.length < 6)
-        next.password = "Password must be at least 6 characters";
+      if (!form.password || form.password.length < 8)
+        next.password = "Password must be at least 8 characters";
     } else if (step === 2) {
       if (!form.address.street.trim())
         next["address.street"] = "Street address is required";
@@ -207,44 +206,40 @@ export default function MedTrapStockistForm() {
     if (!validateStep(2)) return setCurrentStep(2);
     setLoading(true);
     try {
-      let licenseImageUrl = form.licenseImageUrl || "";
-      let profileImageUrl = form.profileImageUrl || "";
-
-      if (licenseImageFile) {
-        licenseImageUrl = await uploadToCloudinary(licenseImageFile);
-      }
-      if (profileImageFile) {
-        profileImageUrl = await uploadToCloudinary(profileImageFile);
-      }
-
-      const payload = {
+      // Multipart, so the server checks and stores the images itself. The
+      // browser never uploads to cloud storage directly.
+      const payload = new FormData();
+      const fields = {
         name: form.name,
         contactPerson: form.contactPerson,
         phone: form.phone,
         email: form.email,
         password: form.password,
-        address: form.address,
         licenseNumber: form.licenseNumber,
-        licenseExpiry: form.licenseExpiry || null,
-        licenseImageUrl,
-        dob: form.dob || null,
-        bloodGroup: form.bloodGroup || null,
-        profileImageUrl,
-        roleType: form.roleType || null,
-        cntxNumber: form.cntxNumber || null,
+        licenseExpiry: form.licenseExpiry,
+        dob: form.dob,
+        roleType: form.roleType,
+        cntxNumber: form.cntxNumber,
       };
+      for (const [key, value] of Object.entries(fields)) {
+        if (value) payload.append(key, value);
+      }
+      for (const [key, value] of Object.entries(form.address || {})) {
+        if (value) payload.append(`address[${key}]`, value);
+      }
+      if (profileImageFile) payload.append("profileImage", profileImageFile);
+      if (licenseImageFile) payload.append("drugLicenseImage", licenseImageFile);
 
       const res = await fetch(apiUrl("/api/stockist/register"), {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
           // The server recognises admin-created accounts by this verified
           // token (onboarding fee is waived for them).
           ...(localStorage.getItem("token")
             ? { Authorization: `Bearer ${localStorage.getItem("token")}` }
             : {}),
         },
-        body: JSON.stringify(payload),
+        body: payload,
         credentials: "include",
       });
 
@@ -526,6 +521,9 @@ export default function MedTrapStockistForm() {
 
         {/* Fixed Bottom Action Button */}
         <div className="px-4 md:px-6 pb-6 md:pb-8 bg-white">
+          <p className="mb-3 text-center text-xs text-gray-600">
+            Registration fee: <strong>FREE</strong> · First 4 months: <strong>FREE</strong> maintenance · After that: <strong>₹50/month</strong>
+          </p>
           {submitError && (
             <p role="alert" className="mb-3 text-center text-sm font-semibold text-red-600">
               {submitError}

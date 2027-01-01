@@ -25,6 +25,8 @@ export default function StockistLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [trialExpired, setTrialExpired] = useState(false);
   const [accountStatus, setAccountStatus] = useState(null);
+  // Sent by the backend when an overdue stockist may pay without signing in.
+  const [paymentToken, setPaymentToken] = useState("");
 
   useEffect(() => {
     const saved = loadRememberedIdentifier(ROLE);
@@ -37,6 +39,7 @@ export default function StockistLogin() {
   async function submit(e) {
     e.preventDefault();
     setError("");
+    setPaymentToken("");
     setLoading(true);
     try {
       const data = await postJson("/auth/login", { email, password, role: ROLE });
@@ -59,6 +62,7 @@ export default function StockistLogin() {
         setTrialExpired(true);
         return;
       }
+      setPaymentToken(err?.body?.paymentToken || "");
       setError((err && err.body && err.body.message) || err.message || "Network error");
     } finally {
       setLoading(false);
@@ -85,6 +89,14 @@ export default function StockistLogin() {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
               {error}
+              {paymentToken && (
+                <a
+                  href={`${API_BASE}/api/stockist-payment/checkout#t=${encodeURIComponent(paymentToken)}`}
+                  className="block mt-2 font-bold underline"
+                >
+                  Pay now
+                </a>
+              )}
             </div>
           )}
 

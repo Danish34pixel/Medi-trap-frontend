@@ -25,6 +25,7 @@ import StockistLogin from "./componenets/Stockist/StockistLogin";
 import Stockistoutcode from "./componenets/Stockist/Stockistoutcode";
 import StockistCardView from "./componenets/Stockist/StockistCardView";
 import Verification from "./componenets/Stockist/Verification";
+import ApproveFromEmail from "./componenets/Stockist/ApproveFromEmail";
 import ForgotPassword from "./componenets/Routes/ForgotPassword";
 import ResetPassword from "./componenets/Routes/ResetPassword";
 import PurchaserSignup from "./componenets/purchaser/PurchaserSignup";
@@ -94,9 +95,10 @@ const App = () => {
         <Route path="/stockist-login" element={<StockistLogin />} />
         <Route path="/stockist-outcode" element={<Stockistoutcode />} />
         <Route path="/stockist-card" element={<StockistCardView />} />
+        <Route path="/approve" element={<ApproveFromEmail />} />
         <Route path="/stockist/verification" element={<Verification />} />
-        <Route path="/adminCreateCompany" element={<AdminCreateCompany />} />
-        <Route path="/adminCreateMedicine" element={<AdminCreateMedicine />} />
+        <Route path="/adminCreateCompany" element={admin(<AdminCreateCompany />)} />
+        <Route path="/adminCreateMedicine" element={admin(<AdminCreateMedicine />)} />
         <Route
           path="/admin/bulk-medicine-import"
           element={admin(<AdminBulkMedicineImport />)}
@@ -104,8 +106,8 @@ const App = () => {
         <Route path="/adminCreateStaff" element={<StaffCreate />} />
         <Route path="/staff-login" element={<StaffLogin />} />
         <Route path="/staff-verification" element={<StaffVerification />} />
-        <Route path="/staffs" element={<StaffList />} />
-        <Route path="/staff/:id" element={<StaffDetails />} />
+        <Route path="/staffs" element={authed(<StaffList />)} />
+        <Route path="/staff/:id" element={authed(<StaffDetails />)} />
         {/* Redirect legacy or accidental /staff/create to the admin create form */}
         <Route
           path="/staff/create"

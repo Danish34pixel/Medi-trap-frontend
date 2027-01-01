@@ -143,7 +143,6 @@ const AdminPage = () => {
         };
 
         const approveUrl = `/api/stockist/${id}/approve`;
-        console.debug("AdminPage: approve (local) ->", { approveUrl, headers });
         const res = await fetch(approveUrl, {
           method: "PATCH",
           headers,
@@ -226,7 +225,6 @@ const AdminPage = () => {
         };
 
         const declineUrl = `/api/stockist/${id}/decline`;
-        console.debug("AdminPage: decline (local) ->", { declineUrl, headers });
         const res = await fetch(declineUrl, {
           method: "PATCH",
           headers,

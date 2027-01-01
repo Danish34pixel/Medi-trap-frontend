@@ -2,6 +2,7 @@
 // See docs/LOGIC_REFERENCE.md §1.3-1.6 and §5 (state/storage table).
 import { setCookie, removeCookie } from "./cookies";
 import getHomeRouteForRole from "./getHomeRouteForRole";
+import { revokeServerSession } from "./revokeSession";
 
 // Tolerate multiple backend response shapes for the auth payload
 // (data.token, data.accessToken, data.data.token, data.user, data.purchaser,
@@ -158,7 +159,11 @@ export function saveRememberedIdentifier(role, identifier, remember) {
 // redirect to "/" (role-select) — reused everywhere logout happens
 // (LOGIC_REFERENCE §1.6, APP_WIRING_REFERENCE §5).
 export function logout(navigate) {
+  // Read the tokens before they are removed.
+  const tokens = {};
   try {
+    tokens.accessToken = localStorage.getItem("token");
+    tokens.refreshToken = localStorage.getItem("refreshToken");
     removeCookie("token");
     localStorage.removeItem("token");
     localStorage.removeItem("refreshToken");
@@ -168,4 +173,11 @@ export function logout(navigate) {
     // ignore
   }
   navigate("/", { replace: true });
+  revokeServerSession(tokens).then((revoked) => {
+    if (!revoked) {
+      window.alert(
+        "You are signed out on this device, but the server could not be reached to end your session. To end it everywhere, reset your password.",
+      );
+    }
+  });
 }
